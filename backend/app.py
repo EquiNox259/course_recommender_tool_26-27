@@ -5,7 +5,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash, jso
 from flask_cors import CORS
 from model.recommender import get_candidate_courses
 from model.llm_service import LLMService
-from eligibility.rules import recommender as eligibility_recommender, get_core_courses_for_bucket, parse_minor_remark
+from eligibility.rules import recommender as eligibility_recommender, get_core_courses_for_bucket, get_ambiguous_core_slot_options, parse_minor_remark
 from config import FLASK_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, OTP_EXPIRY_SEC, DEV_BYPASS_OTP, FEEDBACK_PATH, GSHEETS_CREDENTIALS_PATH, GSHEETS_SPREADSHEET_NAME, FRONTEND_ORIGIN
 import gspread
 import traceback
@@ -508,6 +508,21 @@ def api_verify_otp():
     })
 
 
+@app.route("/api/core-slot-options", methods=["POST", "OPTIONS"])
+@require_auth
+def api_core_slot_options():
+    data       = request.get_json() or {}
+    student_id = request.student_id
+    degree     = data.get("degree", "")
+    year       = data.get("year", "")
+    department = data.get("department", "")
+    if not degree or not year or not department:
+        return jsonify({"courses": []})
+    automated_history = fetch_automatic_student_history(student_id) or []
+    courses = get_ambiguous_core_slot_options(degree, department, year, course_hist=automated_history)
+    return jsonify({"courses": courses})
+
+
 @app.route("/api/recommend", methods=["POST", "OPTIONS"])
 @require_auth
 def api_recommend():
@@ -632,6 +647,7 @@ def api_recommend():
         manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
 
     # --- 4. ELIGIBILITY GATEWAY & SCORING ---
+    core_slot_choices = data.get("core_slot_choices") or None
     output = eligibility_recommender(
         student_id=student_id,
         Degree=degree,
@@ -641,7 +657,8 @@ def api_recommend():
         manual_course_history=manual_course_history or automated_history,
         w_rrf=w_rrf,
         w_ps=w_ps,
-        prefer_minor_division = is_minor_query
+        prefer_minor_division = is_minor_query,
+        core_slot_choices=core_slot_choices
     )
 
     # --- 5. COMPILING DATA OUTPUT ARRAYS ---
@@ -673,6 +690,79 @@ def api_recommend():
         "is_valid": True,
         "reject_reason": "",
         "is_minor_mode": is_minor_query,
+        "minor_type_map": minor_type_map,
+    })
+
+
+@app.route("/api/recheck-clashes", methods=["POST", "OPTIONS"])
+@require_auth
+def api_recheck_clashes():
+    data       = request.get_json() or {}
+    student_id = request.student_id
+    degree     = data.get("degree", "")
+    year       = data.get("year", "")
+    department = data.get("department", "")
+    courses    = data.get("courses", [])
+    is_minor_mode  = bool(data.get("is_minor_mode", False))
+    minor_type_map = data.get("minor_type_map") or {}
+    core_slot_choices = data.get("core_slot_choices") or None
+
+    if not degree or not year or not department or not courses:
+        return jsonify({"eligible": [], "i_a_r": [], "t_s_c": [], "rejected": [], "is_valid": True})
+
+    automated_history = fetch_automatic_student_history(student_id) or []
+    manual_history_raw = data.get("manual_history", "")
+    manual_course_history = None
+    if manual_history_raw:
+        manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
+
+    desired_courses = [
+        {
+            "code":         c.get("code", ""),
+            "name":         c.get("name", ""),
+            "raw_rrf":      c.get("raw_rrf"),
+            "raw_ps":       c.get("raw_ps"),
+            "norm_rrf":     c.get("norm_rrf"),
+            "norm_ps":      c.get("norm_ps"),
+            "raw_ts":       c.get("final_score", c.get("raw_ts", 0)),
+            "minor_remark": c.get("minor_remark"),
+        }
+        for c in courses if c.get("code")
+    ]
+
+    output = eligibility_recommender(
+        student_id=student_id,
+        Degree=degree,
+        year=year,
+        department=department,
+        desired_courses=desired_courses,
+        manual_course_history=manual_course_history or automated_history,
+        w_rrf=0.0,
+        w_ps=0.0,
+        prefer_minor_division=is_minor_mode,
+        core_slot_choices=core_slot_choices,
+    )
+
+    eligible = output.get("eligible", [])
+    i_a_r    = output.get("i_a_r", [])
+    t_s_c    = output.get("t_s_c", [])
+    rejected = output.get("rejected", [])
+
+    if is_minor_mode and minor_type_map:
+        eligible = _apply_minor_type_override(eligible, minor_type_map)
+        i_a_r    = _apply_minor_type_override(i_a_r, minor_type_map)
+        t_s_c    = _apply_minor_type_override(t_s_c, minor_type_map)
+        rejected = _apply_minor_type_override(rejected, minor_type_map)
+
+    return jsonify({
+        "eligible":       eligible,
+        "i_a_r":          i_a_r,
+        "t_s_c":          t_s_c,
+        "rejected":       rejected,
+        "is_valid":       True,
+        "reject_reason":  "",
+        "is_minor_mode":  is_minor_mode,
+        "minor_type_map": minor_type_map,
     })
 
 @app.route("/api/favourites-info", methods=["POST", "OPTIONS"])
@@ -709,6 +799,7 @@ def api_favourites_info():
     # Prepare desired_courses shape for eligibility_recommender
     desired_courses = [{"code": code, "raw_rrf": 0.0, "raw_ps": 0.0, "raw_ts": 0.0} for code in clean_codes]
 
+    core_slot_choices = data.get("core_slot_choices") or None
     try:
         # Run standard eligibility checks
         output = eligibility_recommender(
@@ -720,7 +811,8 @@ def api_favourites_info():
             manual_course_history=history,
             w_rrf=0.0,
             w_ps=0.0,
-            prefer_minor_division = False
+            prefer_minor_division = False,
+            core_slot_choices=core_slot_choices
         )
     except Exception as e:
         traceback.print_exc()

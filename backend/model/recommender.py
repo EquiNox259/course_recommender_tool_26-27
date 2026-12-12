@@ -10,6 +10,7 @@ from sentence_transformers import SentenceTransformer
 from model.people_score import clean_student_course_string
 from config import MODEL_ASSETS_DIR, MODEL_DATA_DIR, RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, CORE_COURSES_PATH, MINOR_COURSES_PATH, SEMESTER
 from model.llm_service import LLMService
+from departments import resolve_department_prefixes, resolve_minor_branches
 import time
 
 
@@ -19,8 +20,8 @@ if SEMESTER.lower() == 'autumn':
     FAISS_INDEX_PATH = os.path.join(MODEL_DATA_DIR, "course_index_autumn.faiss")
     COURSE_META_PATH = os.path.join(MODEL_DATA_DIR, "courses_metadata_autumn.csv")
 else:
-    FAISS_INDEX_PATH = os.path.join(MODEL_DATA_DIR, "course_index_new.faiss")
-    COURSE_META_PATH = os.path.join(MODEL_DATA_DIR, "courses_metadata_new.csv")
+    FAISS_INDEX_PATH = os.path.join(MODEL_DATA_DIR, "course_index_spring.faiss")
+    COURSE_META_PATH = os.path.join(MODEL_DATA_DIR, "courses_metadata_spring.csv")
 
 # Load the people score matrix asset globally when the server boots up
 PEOPLE_SCORE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "people_score_matrix.pkl")
@@ -152,7 +153,7 @@ DEPT_TO_DIC = {
 
 try:
     with open(PEOPLE_SCORE_PATH, "rb") as f:
-        semester = "autumn" 
+        semester = SEMESTER.lower()
         ps_matrix_data = pickle.load(f)
         department_popularity = ps_matrix_data["external_popularity"]
     print("[SUCCESS] Loaded People Score similarity matrix asset.")
@@ -267,14 +268,71 @@ description_lookup = (
     .to_dict()
 )
 
+def _extract_course_level(course_code):
+    m = re.search(r'(\d+)', str(course_code))
+    if not m:
+        return None
+    num = int(m.group(1))
+    if num >= 1000:
+        return (num // 1000) * 100
+    return (num // 100) * 100
+
+
+def _parse_credit_val(val):
+    if pd.isna(val):
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        return int(float(s))
+    except (ValueError, TypeError):
+        return None
+
+
+def _course_matches_schedule_filters(course_code, include_slots, exclude_slots, exclude_days):
+    from eligibility.rules import course_divisions, _slot_meetings, slots_clash, _DAY
+    code_norm = str(course_code).replace(" ", "").upper().strip()
+    divs = course_divisions.get(code_norm, [])
+    if not divs:
+        return not include_slots
+
+    inc_norm = {str(s).strip().upper() for s in (include_slots or []) if str(s).strip()}
+    exc_norm = {str(s).strip().upper() for s in (exclude_slots or []) if str(s).strip()}
+    exc_day_nums = {_DAY[d.strip().upper()[:3]] for d in (exclude_days or []) if d.strip().upper()[:3] in _DAY}
+
+    for d in divs:
+        labels = d.get("slot_labels") or ([d["slot_num"]] if d.get("slot_num") else [])
+        if inc_norm:
+            if not any(any(slots_clash(lab, req) or lab.upper() == req for req in inc_norm) for lab in labels):
+                continue
+        if exc_norm:
+            if any(any(slots_clash(lab, bad) or lab.upper() == bad for bad in exc_norm) for lab in labels):
+                continue
+        if exc_day_nums:
+            days_used = {mt[0] for lab in labels for mt in _slot_meetings(lab)}
+            if days_used & exc_day_nums:
+                continue
+        return True
+    return False
+
+
 def build_candidate_pool(student_history=None,
                          include_departments=None,
                          exclude_departments=None,
                          exclude_courses=None,
-                         minor = None,
-                         degree = None,
-                         department = None,
-                         common_only = False
+                         minor=None,
+                         degree=None,
+                         department=None,
+                         common_only=False,
+                         credits_exact=None,
+                         credits_min=None,
+                         credits_max=None,
+                         course_levels=None,
+                         include_slots=None,
+                         exclude_slots=None,
+                         exclude_days=None,
+                         course_type=None,
                          ):
     if student_history is None:
         student_history = []
@@ -299,19 +357,9 @@ def build_candidate_pool(student_history=None,
         }
     )
 
-    minor = {
-        m.strip()
-        for m in (minor or [])
-        if m
-    }
-    include_departments = {
-        d.strip().upper()
-        for d in (include_departments or [])
-    }
-    exclude_departments = {
-        d.strip().upper()
-        for d in (exclude_departments or [])
-    }
+    minor = set(resolve_minor_branches(minor))
+    include_departments = resolve_department_prefixes(include_departments)
+    exclude_departments = resolve_department_prefixes(exclude_departments)
     exclude_courses = {
         c.strip().upper().replace(" ", "")
         for c in (exclude_courses or [])
@@ -378,6 +426,38 @@ def build_candidate_pool(student_history=None,
             .str.upper()
             .isin(allowed_courses)
         ]
+
+    # Credit filters (exact / min / max)
+    if (credits_exact or credits_min is not None or credits_max is not None) and "Credits" in pool.columns:
+        cred_series = pool["Credits"].apply(_parse_credit_val)
+        mask = cred_series.notna()
+        if credits_exact:
+            exact_set = {int(c) for c in credits_exact if c is not None}
+            mask &= cred_series.isin(exact_set)
+        if credits_min is not None:
+            mask &= (cred_series >= int(credits_min))
+        if credits_max is not None:
+            mask &= (cred_series <= int(credits_max))
+        pool = pool[mask]
+
+    # Course level filter (e.g. [200, 300] or [600, 700, 800])
+    if course_levels:
+        level_set = {int(lv) for lv in course_levels if lv is not None}
+        if level_set:
+            pool = pool[pool["Course Code"].apply(_extract_course_level).isin(level_set)]
+
+    # Course type filter ('Theory' / 'Lab')
+    if course_type and "Course Type" in pool.columns:
+        ct_norm = str(course_type).strip().lower()
+        if ct_norm in ("theory", "lab"):
+            pool = pool[pool["Course Type"].fillna("").astype(str).str.strip().str.lower() == ct_norm]
+
+    # Slot and day filters
+    if include_slots or exclude_slots or exclude_days:
+        pool = pool[pool["Course Code"].apply(
+            lambda c: _course_matches_schedule_filters(c, include_slots, exclude_slots, exclude_days)
+        )]
+
     return pool
 
 
@@ -541,8 +621,8 @@ def get_keyword_rankings(primary_keywords, secondary_keywords, student_history =
             match_score += df_electives["Course Name"].str.lower().str.contains(pattern, na=False, regex=True).astype(float) * 2.0 * multiplier
             
             # Match against Course Description (Base 1.0) scaled by tier multiplier
-            if "Course Description" in df_electives.columns:
-                match_score += df_electives["Course Description"].str.lower().str.contains(pattern, na=False, regex=True).astype(float) * 1.0 * multiplier
+            if "Description" in df_electives.columns:
+                match_score += df_electives["Description"].str.lower().str.contains(pattern, na=False, regex=True).astype(float) * 1.0 * multiplier
 
     # Assign the calculated composite score back to the DataFrame
     df_electives["keyword_score"] = match_score
@@ -572,7 +652,7 @@ def compute_rrf(semantic_codes, keyword_codes, k=60):
 def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps=1.0, degree=None, year=None, department=None, processed_query=None):
     """Unified entrypoint called by app.py."""
     llm = LLMService()
-    query = " ".join(CODE_TO_DEPT.get(w.upper(), w) for w in query.split())   # expand dept codes
+    query = str(query or "").strip()
     clean_query = query.lower().strip()
     student_dept = DEPARTMENT_TO_CODE.get(
         str(department).strip(),
@@ -616,13 +696,21 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         expanded_keywords = processed_query.get("expanded", [])
         constraints = processed_query.get("constraints") or {}
         include_courses = constraints.get("include_courses", [])
-        minor = constraints.get("minor", [])
+        minor = resolve_minor_branches(constraints.get("minor", []))
         include_departments = constraints.get("include_departments", [])
         exclude_courses = constraints.get("exclude_courses", [])
         exclude_departments = constraints.get("exclude_departments", [])
         easy_grading = constraints.get("easy_grading", False)
         popular = constraints.get("popular", False)
         common_only = constraints.get("common_only", False)
+        credits_exact = constraints.get("credits_exact", [])
+        credits_min = constraints.get("credits_min", None)
+        credits_max = constraints.get("credits_max", None)
+        course_levels = constraints.get("course_levels", [])
+        include_slots = constraints.get("include_slots", [])
+        exclude_slots = constraints.get("exclude_slots", [])
+        exclude_days = constraints.get("exclude_days", [])
+        course_type = constraints.get("course_type", None)
         if not common_only and query:
             q_lower = str(query).lower()
             if any(w in q_lower for w in ["common", "shared", "overlap", "intersection", "both"]):
@@ -644,7 +732,15 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 "minor": [],
                 "easy_grading": False,
                 "popular": False,
-                "common_only": False
+                "common_only": False,
+                "credits_exact": [],
+                "credits_min": None,
+                "credits_max": None,
+                "course_levels": [],
+                "include_slots": [],
+                "exclude_slots": [],
+                "exclude_days": [],
+                "course_type": None,
             }
         }
         is_valid = processed_query["is_valid"]
@@ -653,14 +749,21 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         secondary_keywords = processed_query["secondary"]
         expanded_keywords = processed_query["expanded"]
         constraints = processed_query["constraints"]
-        minor = constraints.get("minor", [])
-        easy_grading = constraints.get("easy_grading", False)
-        popular = constraints.get("popular", False)
-        common_only = constraints.get("common_only", False)
-        if not common_only and query:
-            q_lower = str(query).lower()
-            if any(w in q_lower for w in ["common", "shared", "overlap", "intersection", "both"]):
-                common_only = True
+        minor = []
+        include_departments = []
+        exclude_departments = []
+        exclude_courses = []
+        easy_grading = False
+        popular = False
+        common_only = False
+        credits_exact = []
+        credits_min = None
+        credits_max = None
+        course_levels = []
+        include_slots = []
+        exclude_slots = []
+        exclude_days = []
+        course_type = None
     
     candidate_pool = build_candidate_pool(
         student_history=student_history,
@@ -670,7 +773,15 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         minor=minor,
         degree=degree,
         department=department,
-        common_only=common_only
+        common_only=common_only,
+        credits_exact=credits_exact,
+        credits_min=credits_min,
+        credits_max=credits_max,
+        course_levels=course_levels,
+        include_slots=include_slots,
+        exclude_slots=exclude_slots,
+        exclude_days=exclude_days,
+        course_type=course_type,
     )
 
     is_minor_query = bool(minor)
@@ -876,7 +987,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         filtered_candidates = []
         seen = set()
         history_set = {str(ch).strip().upper() for ch in student_history if ch}
-        exclude_depts = set(d.strip().upper() for d in constraints.get("exclude_departments", []) if d)
+        exclude_depts = resolve_department_prefixes(constraints.get("exclude_departments", []))
         exclude_codes = set(str(c).strip().upper() for c in constraints.get("exclude_courses", []) if c)
         exclude_codes_clean = {c.replace(" ", "") for c in exclude_codes}
 
@@ -983,7 +1094,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
             candidates_enriched = filtered_candidates
             pop_killed = post_grade_len - len(candidates_enriched)
 
-        # Handle empty candidate pool with dynamic feedback
+        # Handle empty candidate pool without flagging a policy violation
         if len(candidates_enriched) == 0:
             if grade_killed > 0 and pop_killed > 0:
                 reject_reason = "No courses matching your interest satisfy both easy grading and popularity constraints."
@@ -992,8 +1103,8 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
             elif pop_killed > 0:
                 reject_reason = "No courses matching your interest satisfy the popularity constraint."
             else:
-                reject_reason = "No courses found matching your query. Try a different search interest."
-            return [], False, reject_reason, is_minor_query, requested_minor_types
+                reject_reason = "No courses found matching your filters. Try relaxing your credit, slot, or department constraints."
+            return [], True, reject_reason, is_minor_query, requested_minor_types
 
         # 6. Normalize and Rank
         valid_rrf_vals = [c["raw_rrf"] for c in candidates_enriched if c["raw_rrf"] > 0.0]

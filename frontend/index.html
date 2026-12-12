@@ -145,6 +145,16 @@
         <label for="department">Department</label>
       </div>
 
+      <div id="core-slots-section" style="display:none; margin-bottom:20px; padding:12px 14px; border:1px dashed var(--bc); border-radius:8px; background:var(--bg2, transparent);">
+        <div style="font-size:12px; font-weight:600; color:var(--tp); margin-bottom:4px;">
+          Section / Lab Slot (Optional — for accurate clash checks)
+        </div>
+        <div style="font-size:11.5px; color:var(--ts); margin-bottom:10px;">
+          These core courses have multiple section/lab timings. Pick yours if known, or leave as "Not sure".
+        </div>
+        <div id="core-slots-list" style="display:grid; gap:10px;"></div>
+      </div>
+
       <div class="field field-full">
         <textarea id="interest" placeholder=" " rows="3"></textarea>
         <label for="interest">Research Interests and Skills</label>
@@ -455,6 +465,161 @@ async function doVerifyOtp() {
 }
 
 
+/* ── Ambiguous core section / lab slot picker ─────────────────── */
+let _currentAmbiguousCourses = [];
+let _lastRecommendResponse = null;
+
+async function recheckClashesOnSlotChange() {
+  const secResults = document.getElementById('section-results');
+  if (!_lastRecommendResponse || !secResults || secResults.style.display === 'none') return;
+
+  const degree     = document.getElementById('degree').value;
+  const year       = document.getElementById('year').value;
+  const department = document.getElementById('department').value;
+  if (!degree || !year || !department) return;
+
+  const allCourses = [
+    ...(_lastRecommendResponse.eligible || []),
+    ...(_lastRecommendResponse.i_a_r || []),
+    ...(_lastRecommendResponse.t_s_c || []),
+    ...(_lastRecommendResponse.rejected || []),
+  ];
+  if (!allCourses.length) return;
+
+  // Remember active tab so user stays on the same tab if it still has items
+  const activeBtn = document.querySelector('#tabs-container .tab-btn.active');
+  const activeKey = activeBtn ? activeBtn.id.replace('tab-btn-', '') : null;
+
+  try {
+    const manualHistory = (_pendingRecommendArgs && _pendingRecommendArgs.manual_history) || '';
+    const updated = await api('/api/recheck-clashes', {
+      degree,
+      year,
+      department,
+      manual_history: manualHistory,
+      courses: allCourses,
+      is_minor_mode: !!_lastRecommendResponse.is_minor_mode,
+      minor_type_map: _lastRecommendResponse.minor_type_map || {},
+      core_slot_choices: getSelectedCoreSlots(),
+    });
+    updated.query_fallback = _lastRecommendResponse.query_fallback;
+    renderResults(updated);
+    if (activeKey && document.getElementById('tab-btn-' + activeKey)) {
+      switchTab(activeKey);
+    }
+  } catch (e) {
+    console.error('Clash recheck failed:', e);
+  }
+}
+
+function getCoreSlotsStorageKey() {
+  const sid = sessionStorage.getItem('dav_sid') || '';
+  return sid ? `core_slots_${sid}` : 'core_slots';
+}
+
+function getSavedCoreSlots() {
+  try { return JSON.parse(localStorage.getItem(getCoreSlotsStorageKey()) || '{}') || {}; }
+  catch (e) { return {}; }
+}
+
+function saveCoreSlotChoice(codeKey, slotsArr) {
+  const saved = getSavedCoreSlots();
+  saved[codeKey] = slotsArr;
+  localStorage.setItem(getCoreSlotsStorageKey(), JSON.stringify(saved));
+}
+
+function getSelectedCoreSlots() {
+  const choices = {};
+  document.querySelectorAll('#core-slots-list select[data-code-key]').forEach(sel => {
+    const ck = sel.dataset.codeKey;
+    const raw = sel.value;
+    if (!raw) {
+      choices[ck] = [];
+    } else {
+      try { choices[ck] = JSON.parse(raw); } catch (e) { choices[ck] = []; }
+    }
+  });
+  return choices;
+}
+
+async function loadCoreSlotOptions() {
+  const sec = document.getElementById('core-slots-section');
+  const list = document.getElementById('core-slots-list');
+  const degree     = document.getElementById('degree').value;
+  const year       = document.getElementById('year').value;
+  const department = document.getElementById('department').value;
+
+  if (!_authToken || !degree || !year || !department) {
+    sec.style.display = 'none';
+    list.innerHTML = '';
+    _currentAmbiguousCourses = [];
+    return;
+  }
+
+  try {
+    const data = await api('/api/core-slot-options', { degree, year, department });
+    const courses = data.courses || [];
+    _currentAmbiguousCourses = courses;
+    if (!courses.length) {
+      sec.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+
+    const saved = getSavedCoreSlots();
+    list.innerHTML = '';
+    courses.forEach(c => {
+      const wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.flexDirection = 'column';
+      wrap.style.gap = '4px';
+
+      const lbl = document.createElement('label');
+      lbl.style.fontSize = '12px';
+      lbl.style.fontWeight = '500';
+      lbl.style.color = 'var(--tp)';
+      lbl.textContent = `${c.code} — ${c.name}`;
+
+      const sel = document.createElement('select');
+      sel.dataset.codeKey = c.code_key;
+      sel.style.padding = '7px 10px';
+      sel.style.borderRadius = '6px';
+      sel.style.border = '1px solid var(--bc)';
+      sel.style.background = 'var(--pc, transparent)';
+      sel.style.color = 'var(--tp)';
+      sel.style.fontSize = '12.5px';
+
+      const optDefault = document.createElement('option');
+      optDefault.value = '';
+      optDefault.textContent = 'Not sure / Skip clash check';
+      sel.appendChild(optDefault);
+
+      const savedVal = saved[c.code_key] ? JSON.stringify(saved[c.code_key]) : '';
+      c.options.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify(o.slots);
+        opt.textContent = o.label;
+        if (opt.value === savedVal) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      sel.addEventListener('change', () => {
+        const val = sel.value ? JSON.parse(sel.value) : [];
+        saveCoreSlotChoice(c.code_key, val);
+        recheckClashesOnSlotChange();
+      });
+
+      wrap.appendChild(lbl);
+      wrap.appendChild(sel);
+      list.appendChild(wrap);
+    });
+
+    sec.style.display = '';
+  } catch (e) {
+    sec.style.display = 'none';
+  }
+}
+
 /* ── STEP 3a: Generate recommendations ──────────────────────── */
 async function doRecommend() {
   const degree     = document.getElementById('degree').value;
@@ -467,7 +632,8 @@ async function doRecommend() {
     return;
   }
 
-  _pendingRecommendArgs = { degree, year, department, interest, manual_history: '' };
+  const core_slot_choices = getSelectedCoreSlots();
+  _pendingRecommendArgs = { degree, year, department, interest, manual_history: '', core_slot_choices };
 
   const btn = document.getElementById('submit-btn');
   setLoading(btn, true);
@@ -557,6 +723,9 @@ async function doSignOut() {
   document.getElementById('feedback-section').style.display = 'none';
   document.getElementById('tabs-container').innerHTML  = '';
   document.getElementById('results-grid').innerHTML    = '';
+  document.getElementById('core-slots-section').style.display = 'none';
+  document.getElementById('core-slots-list').innerHTML = '';
+  _lastRecommendResponse = null;
   
 
   showOnly('section-send-otp');
@@ -569,6 +738,9 @@ async function doSignOut() {
 function renderResults(data) {
   const { eligible, i_a_r, t_s_c, rejected,
           query_fallback, is_minor_mode, is_valid, reject_reason } = data;
+  if (is_valid !== false) {
+    _lastRecommendResponse = data;
+  }
 
   if (data.violation_warning) {
     showToast("⚠️ Warning: You have submitted multiple invalid queries. Your account will be suspended if you submit another.", "error");
@@ -789,7 +961,8 @@ async function showFavouritesModal() {
       degree,
       year,
       department,
-      manual_history: manualHistory
+      manual_history: manualHistory,
+      core_slot_choices: getSelectedCoreSlots()
     });
     renderFavsResults();
 
@@ -1311,6 +1484,11 @@ document.addEventListener('DOMContentLoaded', function() {
   applyTheme(localStorage.getItem('cr-theme') === 'dark');
   initStars();
   restoreSession();
+  ['degree', 'department'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', loadCoreSlotOptions);
+  });
+  loadCoreSlotOptions();
 });
 
 </script>

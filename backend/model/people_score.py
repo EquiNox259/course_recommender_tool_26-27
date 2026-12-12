@@ -14,8 +14,8 @@ ROOT_DIR = os.path.abspath(os.path.join(CURRENT_DIR, ".."))
 DATASET_DIR = os.path.join(ROOT_DIR, "dataset")
 
 # 2. Map directly to the actual files visible in your dataset folder
-AUTUMN_COURSES_PATH = os.path.join(DATASET_DIR, "courses_autumn_2025-2026.csv")
-SPRING_COURSES_PATH = os.path.join(DATASET_DIR, "courses_spring_2025-2026.csv")
+AUTUMN_COURSES_PATH = os.path.join(DATASET_DIR, "courses_autumn_2026-2027.csv")
+SPRING_COURSES_PATH = os.path.join(DATASET_DIR, "courses_spring_2026-2027.csv")
 
 STUDENT_DATA_PATHS = [
     os.path.join(DATASET_DIR, "courseTaken.csv"),             # 2024-25
@@ -193,7 +193,7 @@ def extract_master_courses(metadata_path):
         return []
 
     df = pd.read_csv(metadata_path)
-    df.columns = df.columns.str.replace(r'^\ufeff', '', regex=True).str.strip()
+    df.columns = df.columns.str.lstrip('\ufeff').str.strip()
 
     column_mapping = {
         "code": "Course Code",
