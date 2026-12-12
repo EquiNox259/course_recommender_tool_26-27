@@ -2,11 +2,10 @@ import ast
 import numpy as np
 import re, os
 import pandas as pd
-from config import RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, PREREQ_PATH, COURSES_HISTORY_PATH, CORE_COURSES_PATH, PREREG_MODE,   HIGH_DEMAND_COURSES_PATH, HIGH_DEMAND_CRITERIA_PATH, PREREG_MINOR_PATH, SEMESTER, GRADES_2024_PATH, GRADES_2025_PATH
+from config import RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, PREREQ_PATH, CORE_COURSES_PATH, PREREG_MODE,   HIGH_DEMAND_COURSES_PATH, HIGH_DEMAND_CRITERIA_PATH, PREREG_MINOR_PATH, SEMESTER, ACADEMIC_YEAR_START, GRADES_SOURCES
+from departments import DEPT_ABBREVS
 from collections import defaultdict
-from datetime import datetime
 
-data = pd.read_csv(COURSES_HISTORY_PATH)
 df = pd.read_csv(RUNNING_COURSES_PATH)
 df_alt = pd.read_csv(RUNNING_COURSES_PATH_ALT)
 rename_map = {
@@ -22,16 +21,6 @@ df_prereq = pd.read_excel(PREREQ_PATH)
 df_prereq['CourseCode'] = df_prereq['CourseCode'].astype(str).str.replace(" ", "", regex=False).str.upper()
 df_core = pd.read_csv(CORE_COURSES_PATH)
 df_core_sem = df_core[df_core['Sem'] == SEMESTER].copy()
-
-rename_map = {
-    "Restrictions": "Restriction",
-    "Course Description": "Description",
-    "Instructor(s)": "Instructor",
-    "Biometric Attendance Enabled?": "Biometric Attendance Enabled",
-    "Division Defined": "Session/Division Defined",
-    "Self-Study": "Self Study"
-}
-df.rename(columns=rename_map, inplace=True)
 
 # Build slot-number lookup from running courses: course_code -> set of slot numbers
 # (a course may appear in multiple divisions with different slots)
@@ -210,29 +199,6 @@ for _, erow in df_prereq[df_prereq['Type'] == 'equivalent'].iterrows():
         'minor':   [c for c in codes if c in m_tag_set],
     }
 
-data_dict = {}
-
-# Matches: MA105, CS101, PH227, BB101 etc.
-course_code_pattern = r'[A-Z]{2,3}\s?\d{3}'
-
-data_cleaned = data.dropna(subset=['Emails']).copy()
-
-for _, row in data_cleaned.iterrows():
-    student_id = row["Emails"][:7]
-    raw_courses = row["Courses"]
-
-    if not isinstance(raw_courses, str):
-        continue
-
-    # Extract course codes safely
-    courses_list = re.findall(course_code_pattern, raw_courses)
-
-    if courses_list:
-        # Normalize spacing: "MA 105" → "MA105"
-        normalized = [c.replace(" ", "") for c in courses_list]
-        data_dict[student_id] = list(set(normalized))
-
-
 ''' this is to convert restriction from string to numpy array with transpose so that we can process it easily '''
 df_restrictions = df['Restriction']
 restrictions_modified = []
@@ -261,17 +227,16 @@ df['Restriction'] = restrictions_modified
 df['CourseCodeNorm'] = df['Course Code'].astype(str).str.replace(" ", "", regex=False).str.upper()
 
 data_modified=df.copy()
+# Rows of the running-courses sheet grouped by normalised course code (original row order kept),
+# so check_restriction does a dict lookup instead of scanning the whole sheet on every call.
+_restriction_rows = {code: rows for code, rows in data_modified.groupby('CourseCodeNorm', sort=False)}
 
 # ── Grade statistics lookup (year-wise) ──────────────────────────
 _GRADE_ORDER = ['AA', 'AB', 'AP', 'AU', 'BB', 'BC', 'CC', 'CD', 'DD', 'FF', 'FR', 'II', 'NP', 'PP']
 
 def _build_grade_stats():
-    sources = [
-        ('2024 Autumn', GRADES_2024_PATH),
-        ('2025 Autumn', GRADES_2025_PATH),
-    ]
     year_data = {}
-    for year_label, path in sources:
+    for year_label, path in GRADES_SOURCES:
         try:
             df_g = pd.read_csv(path)
         except Exception:
@@ -302,18 +267,24 @@ def _build_grade_stats():
 
 grade_stats_db = _build_grade_stats()
 
-GRADE_WEIGHT = 0.30
 
-def apply_grade_boost(courses, w_ps):
-    """
-    Boost recommendation scores based on historical AA+AB percentage.
-    In the query-driven weights model, this is a no-op since grading
-    filters and combined scores are calculated early in candidate generation.
-    """
-    if not courses:
-        return courses
-    courses.sort(key=lambda x: x.get("raw_ts", 0), reverse=True)
-    return courses
+def _rule_specificity(rule):
+    """Number of non-'ALL' fields among (year, department, degree) of a restriction rule."""
+    return sum(1 for field in rule[:3] if field != 'ALL')
+
+
+def _evaluate_restriction_rules(Degree, year, department, restrictions):
+    """'Allowed' or 'Deny' for one student profile; the most specific matching rules win."""
+    matching_rules = [r for r in restrictions
+                      if r[0] in (year, 'ALL') and r[1] in (department, 'ALL') and r[2] in (Degree, 'ALL')]
+    if not matching_rules:
+        has_allowed_rule = any(r[3] == 'Allowed' for r in restrictions)
+        return 'Deny' if has_allowed_rule else 'Allowed'
+
+    max_spec = max(_rule_specificity(r) for r in matching_rules)
+    actions = [r[3] for r in matching_rules if _rule_specificity(r) == max_spec]
+    return 'Deny' if 'Deny' in actions else 'Allowed'
+
 
 def _build_year_restriction_msg(restrictions, department, Degree):
     """
@@ -329,40 +300,15 @@ def _build_year_restriction_msg(restrictions, department, Degree):
         if n == 4: return "4th"
         if n == 5: return '5th'
         return f"{n}th"
-    current_cal_year    = datetime.now().year
-    academic_year_start = current_cal_year if SEMESTER == 'Autumn' else current_cal_year - 1
-
-    def get_specificity(rule):
-        score = 0
-        if rule[0] != 'ALL': score += 1
-        if rule[1] != 'ALL': score += 1
-        if rule[2] != 'ALL': score += 1
-        return score
-
-    def test_single_year(Degree, year, department, restrictions):
-        matching_rules = []
-        for r in restrictions:
-            if r[0] in (year, 'ALL') and r[1] in (department, 'ALL') and r[2] in (Degree, 'ALL'):
-                matching_rules.append(r)
-        
-        if not matching_rules:
-            has_allowed_rule = any(r[3] == 'Allowed' for r in restrictions)
-            return 'Deny' if has_allowed_rule else 'Allowed'
-        
-        max_spec = max(get_specificity(r) for r in matching_rules)
-        best_rules = [r for r in matching_rules if get_specificity(r) == max_spec]
-        actions = [r[3] for r in best_rules]
-        if 'Deny' in actions:
-            return 'Deny'
-        return 'Allowed'
+    academic_year_start = ACADEMIC_YEAR_START
 
     max_yip = 5 if Degree == 'Dual Degree (B.Tech. + M.Tech.)' else 4
     year_labels = []
-    
+
     # Test each possible year in program (1 to max_yip) to see if it is Allowed
     for yip in range(1, max_yip + 1):
         batch_yr = academic_year_start - yip + 1
-        status = test_single_year(Degree, str(batch_yr), department, restrictions)
+        status = _evaluate_restriction_rules(Degree, str(batch_yr), department, restrictions)
         if status == 'Allowed':
             year_labels.append((_ordinal(yip), yip))
 
@@ -377,14 +323,13 @@ def _build_year_restriction_msg(restrictions, department, Degree):
         return f"Available for {labels[0]} and {labels[1]} year students only"
     return f"Available for {', '.join(labels[:-1])}, and {labels[-1]} year students only"
 
-def check_restriction(Degree,year,department,course_code, data=data_modified, is_minor=False, division=None):
+def check_restriction(Degree, year, department, course_code, is_minor=False, division=None):
     year=str(year)
     course_code_norm = str(course_code).replace(" ", "").upper().strip()
-    # Check if course_code exists in the data
-    if course_code_norm not in data['CourseCodeNorm'].values:
+    subset = _restriction_rows.get(course_code_norm)
+    if subset is None:
         return 'Not in available data'
 
-    subset = data[data['CourseCodeNorm'] == course_code_norm]
     if division is not None:
         div_row = subset[subset['Division'].astype(str).str.strip() == str(division).strip()]
         if not div_row.empty:
@@ -425,46 +370,15 @@ def check_restriction(Degree,year,department,course_code, data=data_modified, is
         else:
             restricted_msg = 'Restricted'
 
-        def get_specificity(rule):
-            score = 0
-            if rule[0] != 'ALL': score += 1
-            if rule[1] != 'ALL': score += 1
-            if rule[2] != 'ALL': score += 1
-            return score
-
-        def evaluate_rules(Degree, year, department, restrictions):
-            matching_rules = []
-            for r in restrictions:
-                if r[0] in (year, 'ALL') and r[1] in (department, 'ALL') and r[2] in (Degree, 'ALL'):
-                    matching_rules.append(r)
-            
-            if not matching_rules:
-                has_allowed_rule = any(r[3] == 'Allowed' for r in restrictions)
-                return 'Deny' if has_allowed_rule else 'Allowed'
-            
-            max_spec = max(get_specificity(r) for r in matching_rules)
-            best_rules = [r for r in matching_rules if get_specificity(r) == max_spec]
-            
-            actions = [r[3] for r in best_rules]
-            if 'Deny' in actions:
-                return 'Deny'
-            return 'Allowed'
-
-        status = evaluate_rules(Degree, year, department, restrictions)
-        
-        if status == 'Allowed':
+        if _evaluate_restriction_rules(Degree, year, department, restrictions) == 'Allowed':
             return 'Valid'
-            
-        branch_allowed = False
+
         max_yip = 5 if Degree == 'Dual Degree (B.Tech. + M.Tech.)' else 4
-        current_cal_year    = datetime.now().year
-        academic_year_start = current_cal_year if SEMESTER == 'Autumn' else current_cal_year - 1
-        for yip in range(1, max_yip + 1):
-            batch_yr = academic_year_start - yip + 1
-            if evaluate_rules(Degree, str(batch_yr), department, restrictions) == 'Allowed':
-                branch_allowed = True
-                break
-                
+        academic_year_start = ACADEMIC_YEAR_START
+        branch_allowed = any(
+            _evaluate_restriction_rules(Degree, str(academic_year_start - yip + 1), department, restrictions) == 'Allowed'
+            for yip in range(1, max_yip + 1)
+        )
         if branch_allowed:
             return _build_year_restriction_msg(restrictions, department, Degree)
             
@@ -520,8 +434,124 @@ def check_prereq(course_code,course_hist,degree = None, department=None, data=df
             if _ec in course_hist:
                 return f'Equivalent course already completed: {_ec}.', None, None
 
-    row = pr_rows.iloc[0] if len(pr_rows) > 0 else rows.iloc[0]
+    # Several prerequisite rows can survive scoping: meeting ANY one of them is enough.
+    # Rows that list no course are ignored when another row lists one (a blank row does not
+    # waive the real prerequisite). If none is met, report the first row's result.
+    candidate_rows = [r for _, r in pr_rows.iterrows()] if len(pr_rows) > 0 else [rows.iloc[0]]
+    with_courses = [r for r in candidate_rows if _lists_courses(r['Courses'])]
+    if with_courses:
+        candidate_rows = with_courses
+    first_result = None
+    for row in candidate_rows:
+        result = _check_prereq_row(row, course_code, course_hist)
+        if not result[0].startswith('Prerequisite not met'):
+            return result
+        if first_result is None:
+            first_result = result
+    return first_result
 
+
+def _lists_courses(prereq):
+    """True if a prerequisite-sheet cell names at least one course code."""
+    return not pd.isna(prereq) and bool(re.search(r'[A-Z]{2,3}\s?\d{3,4}', str(prereq).upper()))
+
+
+def _approval_status(approval, extra_status):
+    """Status once the course prerequisites are met: instructor approval, else any unmet remark prerequisite."""
+    if approval == 'Required':
+        return 'Instructor approval required'
+    if approval == 'Conditional':
+        return 'Instructor approval is conditional'
+    return extra_status or 'Valid'
+
+
+_PREREQ_TOKEN = re.compile(r'[A-Z]{2,3}\d{3,4}|AND|OR|\(|\)')
+
+
+def _insert_implicit_operators(tokens):
+    """
+    The prerequisite sheet sometimes omits an operator ('( A OR B C OR D )').
+    Insert the operator that bracket group uses everywhere else; if the group uses no
+    operator or both, insert AND (the strictest reading: taking every course satisfies any reading).
+    """
+    group_ops = defaultdict(set)    # bracket group id -> explicit operators used in it
+    token_group = []                 # group each token belongs to ('(' belongs to the enclosing group)
+    stack, next_id = [0], 1
+    for tok in tokens:
+        if tok == '(':
+            token_group.append(stack[-1])
+            stack.append(next_id)
+            next_id += 1
+        elif tok == ')':
+            if len(stack) > 1:
+                stack.pop()
+            token_group.append(stack[-1])
+        else:
+            token_group.append(stack[-1])
+            if tok in ('AND', 'OR'):
+                group_ops[stack[-1]].add(tok)
+
+    out = []
+    for i, tok in enumerate(tokens):
+        prev = tokens[i - 1] if i else None
+        if prev is not None and prev not in ('AND', 'OR', '(') and tok not in ('AND', 'OR', ')'):
+            ops = group_ops[token_group[i]]
+            out.append(next(iter(ops)) if len(ops) == 1 else 'AND')
+        out.append(tok)
+    return out
+
+
+def _prereq_expression_met(expr, course_hist):
+    """
+    Evaluate a prerequisite expression such as 'PH110 AND PH114 AND ( PH217 OR PH251 )'
+    against the set of completed course codes. AND binds tighter than OR; brackets group.
+    Raises ValueError if the expression is not well formed (e.g. unbalanced brackets).
+    """
+    tokens = _insert_implicit_operators(_PREREQ_TOKEN.findall(expr))
+    pos = 0
+
+    def parse_or():
+        nonlocal pos
+        value = parse_and()
+        while pos < len(tokens) and tokens[pos] == 'OR':
+            pos += 1
+            rhs = parse_and()
+            value = value or rhs
+        return value
+
+    def parse_and():
+        nonlocal pos
+        value = parse_operand()
+        while pos < len(tokens) and tokens[pos] == 'AND':
+            pos += 1
+            rhs = parse_operand()
+            value = value and rhs
+        return value
+
+    def parse_operand():
+        nonlocal pos
+        if pos >= len(tokens):
+            raise ValueError(f"unexpected end of prerequisite expression: {expr!r}")
+        tok = tokens[pos]
+        pos += 1
+        if tok == '(':
+            value = parse_or()
+            if pos >= len(tokens) or tokens[pos] != ')':
+                raise ValueError(f"unbalanced brackets in prerequisite expression: {expr!r}")
+            pos += 1
+            return value
+        if tok in ('AND', 'OR', ')'):
+            raise ValueError(f"unexpected {tok!r} in prerequisite expression: {expr!r}")
+        return tok in course_hist
+
+    result = parse_or()
+    if pos != len(tokens):
+        raise ValueError(f"could not parse prerequisite expression: {expr!r}")
+    return result
+
+
+def _check_prereq_row(row, course_code, course_hist):
+    """Prerequisite status of a single prerequisite-sheet row: (status, remark, minor_prereq)."""
     prereq   = row['Courses']
     approval = row['InstructorConsent']
     type_    = row['Type']
@@ -588,138 +618,30 @@ def check_prereq(course_code,course_hist,degree = None, department=None, data=df
     if isinstance(prereq, str):
         prereq = re.sub(r'\s+(\d)', r'\1', prereq).upper()
 
-    pattern = r'(?:[A-Z]{2,3}\d{3,4})'
-
     # Equivalent courses — inverted logic
     if type_ == 'equivalent':
-        equiv_codes = re.findall(pattern, str(prereq).upper())
+        equiv_codes = re.findall(r'(?:[A-Z]{2,3}\d{3,4})', str(prereq).upper())
         for eq in equiv_codes:
             if eq in course_hist:
                 return f'Equivalent course already completed: {eq}.', remark, minor_prereq
         return extra_status or 'Valid', remark, minor_prereq
-    
-    #Blank cells => Instructor approval required
+
+    # Blank cells => Instructor approval required
     if pd.isna(prereq):
         if extra_status:
             return extra_status, remark, minor_prereq
         return 'Instructor approval required', remark, minor_prereq
-    # if single prereq
-    elif re.match(pattern, prereq) and (len(prereq) in [5, 6, 7]):
-        if prereq in course_hist:
-          if approval == 'Required':
-            return 'Instructor approval required', remark, minor_prereq
-          elif approval == 'Conditional':
-            return 'Instructor approval is conditional', remark, minor_prereq
-          else:
-            return extra_status or 'Valid', remark, minor_prereq
-        else:
-          return f'Prerequisite not met. You need to complete {prereq}. Contact Department Office for more info.', remark, minor_prereq
-    # some boolean expression (i.e. AND , OR)
-    else:
-      pre_course = re.findall(pattern, prereq)
-      pattern_2 = r'(?:[A-Z]{2,3}\d{3,4})|OR|AND|\(|\)'
-      l = re.findall(pattern_2,prereq)
-      #if prereq contain only OR
-      if 'OR' in l and "AND" not in l:
-        for i in pre_course:
-          if i in course_hist:
-            if approval == 'Required':
-                return 'Instructor approval required', remark, minor_prereq
-            elif approval == 'Conditional':
-                return 'Instructor approval is conditional', remark, minor_prereq
-            else:
-                return extra_status or 'Valid', remark, minor_prereq
+
+    try:
+        met = _prereq_expression_met(str(prereq), course_hist)
+    except ValueError:
+        # Malformed expression: only certain to be met if every listed course has been taken
+        listed = _PREREQ_TOKEN.findall(str(prereq))
+        codes = [t for t in listed if t not in ('AND', 'OR', '(', ')')]
+        met = bool(codes) and all(c in course_hist for c in codes)
+    if not met:
         return f'Prerequisite not met. You need to complete {prereq}. Contact Department Office for more info.', remark, minor_prereq
-
-      # if prereq only contain AND
-      elif 'OR' not in l and 'AND' in l:
-        for i in pre_course:
-          if i not in course_hist:
-            return f'Prerequisite not met. You need to complete {prereq}. Contact Department Office for more info.', remark, minor_prereq
-        if approval == 'Required':
-            return 'Instructor approval required', remark, minor_prereq
-        elif approval == 'Conditional':
-            return 'Instructor approval is conditional', remark, minor_prereq
-        else:
-            return extra_status or 'Valid', remark, minor_prereq
-
-      elif "OR" in l and 'AND' in l:
-        open_close_idx = [(x,i) for i, x in enumerate(l) if x == '(' or x == ')']
-        a,b=[],[]
-        p_idx=[]
-        for i in open_close_idx:
-          if i[0]=='(':
-            a.append(i[1])
-          else:
-            b.append(i[1])
-            p_idx.append((a[-1],b[-1]))
-            b.pop(-1)
-            a.pop(-1)
-
-        res_val = None
-        res_ = l[p_idx[-1][1]+1:]
-
-        if len(res_) == 2:
-         if re.match(pattern, res_[-1]) and len(res_[-1]) in [5, 6, 7]:
-            res_val = res_[-1] in course_hist
-
-        list_=[]
-        for i in p_idx:
-          valid=False
-          prereq_i_list = l[i[0]+1:i[1]]
-          prereq_i = ' '.join(prereq_i_list)
-          pre_course_i = re.findall(pattern, prereq_i)
-          pattern_2 = r'(?:[A-Z]{2,3}\d{3,4})|OR|AND|\(|\)'
-          l_i = re.findall(pattern_2,prereq_i)
-
-          if re.match(pattern, prereq_i) and (len(prereq_i) in [5, 6, 7]):
-             if prereq_i in course_hist:
-               valid=True
-          else:
-            if 'OR' in l_i and "AND" not in l_i:
-             for item in pre_course_i:
-               if item in course_hist:
-                  valid=True
-
-            elif 'OR' not in l_i and 'AND' in l_i:
-             for item in pre_course_i:
-               if item not in course_hist:
-                   break
-             else:
-              valid=True
-          list_.append(valid)
-        t=l
-        p_idx_copy = p_idx.copy()
-        shift = 0
-        for i in p_idx_copy:
-            start = i[0] - shift
-            end = i[1] - shift
-            length = end - start
-
-            del t[start:end+1]
-            t.insert(start, list_[0])
-            list_.pop(0)
-
-            shift += length
-        if res_val !=None:
-          t.pop(-1)
-          t.append(res_val)
-        r = t[0]
-        for i in range(1, len(t), 2):
-          r = r and t[i+1] if t[i] == 'AND' else r or t[i+1]
-        if r:
-            if approval == 'Required':
-                return 'Instructor approval required', remark, minor_prereq
-            elif approval == 'Conditional':
-                return 'Instructor approval is conditional', remark, minor_prereq
-            else:
-                return extra_status or 'Valid', remark, minor_prereq
-
-      return f'Prerequisite not met. You need to complete {prereq}.', remark, minor_prereq
-    
-def check_clash(course_code, core_slot_to_courses):
-    labels = extract_slot_labels(course_meta.get(course_code, {}).get("slot", ""))
-    return clashing_core(labels, core_slot_to_courses)
+    return _approval_status(approval, extra_status), remark, minor_prereq
     
 def norm_code(x):
     s = str(x).replace(" ", "").upper().strip()
@@ -781,19 +703,13 @@ def get_core_courses_for_bucket(degree, department, batch_year):
     degree, department and batch year.
     Slot numbers are looked up from running_slot_map where available.
     """
-    from datetime import datetime
-    current_year = datetime.now().year
- 
-    # Compute year of study from batch year and current semester
+    # Compute year of study from batch year and the configured academic year
     try:
         batch = int(batch_year)
     except (TypeError, ValueError):
         return []
  
-    if SEMESTER == 'Autumn':
-        year_of_study = current_year - batch + 1
-    else:
-        year_of_study = current_year - batch
+    year_of_study = ACADEMIC_YEAR_START - batch + 1
  
     # CSV Degree → CSV Branch exact match required
     degree_map = {
@@ -879,95 +795,6 @@ except Exception as _me:
         columns=['Degree', 'Branch', 'Specialization', 'Type', 'Course Code', 'Remarks']
     )
 
-# Department keyword → exact Branch name in ASC_Minor_Courses.csv
-_MINOR_DEPT_ALIASES: dict = {
-    # CMInDS
-    'cminds':                                  'Centre for Machine Intelligence and Data Science',
-    'centre for machine intelligence':         'Centre for Machine Intelligence and Data Science',
-    'machine intelligence and data science':   'Centre for Machine Intelligence and Data Science',
-    'machine intelligence':                    'Centre for Machine Intelligence and Data Science',
-    'data science':                            'Centre for Machine Intelligence and Data Science',
-    'ds':                                      'Centre for Machine Intelligence and Data Science',
-    # CSE
-    'cs':                                      'Computer Science and Engineering',
-    'cse':                                     'Computer Science and Engineering',
-    'computer science':                        'Computer Science and Engineering',
-    # EE
-    'electrical engineering':                  'Electrical Engineering',
-    'electrical':                              'Electrical Engineering',
-    # ME
-    'mechanical engineering':                  'Mechanical Engineering',
-    'mechanical':                              'Mechanical Engineering',
-    'mech':                                    'Mechanical Engineering',
-    # MEMS
-    'metallurgical engineering':               'Metallurgical Engineering and Materials Science',
-    'metallurgical':                           'Metallurgical Engineering and Materials Science',
-    'materials science':                       'Metallurgical Engineering and Materials Science',
-    'mems':                                    'Metallurgical Engineering and Materials Science',
-    # Chemistry
-    'chemistry':                               'Chemistry',
-    # Maths
-    'mathematics':                             'Mathematics',
-    'math':                                    'Mathematics',
-    'maths':                                   'Mathematics',
-    # Physics
-    'physics':                                 'Physics',
-    # Economics
-    'economics':                               'Economics',
-    # Management
-    'management':                              'Shailesh J. Mehta School of Management',
-    'som':                                     'Shailesh J. Mehta School of Management',
-    # Entrepreneurship
-    'entrepreneurship':                        'Desai Sethi School of Entrepreneurship',
-    'ent':                                     'Desai Sethi School of Entrepreneurship',
-    # Statistics
-    'statistics':                              'Statistics',
-    'stats':                                   'Statistics',
-    # Biosciences
-    'bio':                                     'Biosciences and Bioengineering',
-    'bsbe':                                    'Biosciences and Bioengineering',
-    'biosciences':                             'Biosciences and Bioengineering',
-    'bioengineering':                          'Biosciences and Bioengineering',
-    # Aerospace
-    'aero':                                    'Aerospace Engineering',
-    'aerospace':                               'Aerospace Engineering',
-    # Systems & Control
-    'syscon':                                  'Centre for Systems and Control',
-    'systems and control':                     'Centre for Systems and Control',
-    # GNR
-    'csre':                                    'Centre of Studies in Resources Engineering',
-    'geoinformatics':                          'Centre of Studies in Resources Engineering',
-    'gnr':                                     'Centre of Studies in Resources Engineering',
-    'resources engineering':                   'Centre of Studies in Resources Engineering',
-    # Robotics
-    'robotics':                                'Robotics',
-    # IEOR
-    'industrial engineering':                  'Industrial Engineering and Operations Research',
-    'operations research':                     'Industrial Engineering and Operations Research',
-    'ieor':                                    'Industrial Engineering and Operations Research',
-}
-
-
-def detect_minor_intent(query):
-    if not query:
-        print("empty query")
-        return None, None
-
-    ql = query.lower()
-    matched = None
-    best_len = 0
-
-    for alias, branch in _MINOR_DEPT_ALIASES.items():
-        if alias in ql:
-            print("matched alias:", alias)
-
-        if alias in ql and len(alias) > best_len:
-            matched = branch
-            best_len = len(alias)
-
-    return matched, matched
-
-
 def build_minor_candidates(branch: str, degree: str) -> list:
     """
     Return running-semester courses for the given
@@ -1036,36 +863,14 @@ def build_minor_candidates(branch: str, degree: str) -> list:
         })
     return candidates
 
-# ── Comprehensive remark-abbreviation → full department name (dropdown value) ─
-_REMARK_DEPT_ABBREVS: dict = {
-    'AE':    'Aerospace Engineering',
-    'BB':    'Biosciences and Bioengineering',
-    'CE':    'Civil Engineering',
-    'CL':    'Chemical Engineering',
-    'CS':    'Computer Science and Engineering',
-    'CH':    'Chemistry',
-    'EE':    'Electrical Engineering',
-    'EN':    'Energy Science and Engineering',
-    'EP':    'Engineering Physics',
-    'ES':    'Earth Sciences',
-    'ESE':   'Environmental Science and Engineering',
-    'GNR':   'Centre of Studies in Resources Engineering',
-    'HSS':   'Humanities & Social Science',
-    'IE':    'Industrial Engineering and Operations Research',
-    'IEOR':  'Industrial Engineering and Operations Research',
-    'MA':    'Mathematics',
-    'ME':    'Mechanical Engineering',
-    'MEMS':  'Metallurgical Engineering and Materials Science',
-    'MM':    'Metallurgical Engineering and Materials Science',
-    'PH':    'Physics',
-    'SC':    'Systems and Control',
-    'SOM':   'Shailesh J. Mehta School of Management',
-}
 
-# Reverse map: full dept name → set of abbreviations used in remark text
+# Eligibility rules read 'ES' in remarks and course prefixes as Earth Sciences (owner's decision);
+# the rest of the abbreviations come from the shared table.
+_RULES_DEPT_ABBREVS = {**DEPT_ABBREVS, 'ES': 'Earth Sciences'}
 _DEPT_TO_ABBREVS: dict = {}
-for _abbr, _full in _REMARK_DEPT_ABBREVS.items():
+for _abbr, _full in _RULES_DEPT_ABBREVS.items():
     _DEPT_TO_ABBREVS.setdefault(_full, set()).add(_abbr)
+
 
 def _dept_scope_ok(scope, course_code, student_department):
     s = str(scope or '').strip().lower()
@@ -1081,102 +886,23 @@ def _dept_scope_ok(scope, course_code, student_department):
     return True
 
 
-def _sentence_applies(sentence: str, student_dept: str) -> bool:
+def _divisions_with_clashes(divs, core_slot_to_courses, prefer_minor=False):
     """
-    Returns True if this remark sentence is relevant to student_dept.
-
-    1. Find all '[ABBREV] students' tokens  →  positive_depts
-    2. Find all 'non-[ABBREV]' tokens       →  negated_depts
-    3. Remove negated from positive (guards against 'non-IEOR students'
-       putting IEOR in the positive set via the word-boundary match).
-    4. No recognised abbreviations in either set → universal → True.
-    5. Only negated  → True when student is in NONE of negated_depts.
-    6. Only positive → True when student is in ONE of positive_depts.
-    7. Mixed / unknown dept → True (safe default).
+    Annotate each division with the core courses it clashes with and pick the default division.
+    Only the preferred kind of division (regular, or M-tagged when prefer_minor) decides whether
+    the course counts as clashing; falls back to all divisions if none of that kind exist.
+    Returns (divisions_with_clash, all_clash, default_div, default_idx).
     """
-    s = sentence.strip()
+    divs_with_clash = [{
+        **d,
+        'clashes_with': clashing_core(d.get('slot_labels') or d.get('slot_num'), core_slot_to_courses),
+    } for d in divs]
+    preferred = [d for d in divs_with_clash if d['is_minor'] == prefer_minor] or divs_with_clash
+    all_clash = all(bool(d['clashes_with']) for d in preferred)
+    default_div = next((d for d in preferred if not d['clashes_with']), preferred[0])
+    default_idx = next(i for i, d in enumerate(divs_with_clash) if d is default_div)
+    return divs_with_clash, all_clash, default_div, default_idx
 
-    positive = (
-        set(re.findall(r'\b([A-Z]{2,6})\s+students\b', s))
-        & set(_REMARK_DEPT_ABBREVS)
-    )
-    negated = (
-        set(re.findall(r'[Nn]on-([A-Z]{2,6})', s))
-        & set(_REMARK_DEPT_ABBREVS)
-    )
-    positive -= negated   # e.g. 'non-IEOR students' must not land in positive
-
-    if not positive and not negated:
-        return True       # no dept marker → universal
-
-    student_abbrevs = _DEPT_TO_ABBREVS.get(student_dept)
-    if not student_abbrevs:
-        return True       # unknown dept → show everything (safe default)
-
-    if negated and not positive:
-        return not bool(student_abbrevs & negated)
-
-    if positive and not negated:
-        return bool(student_abbrevs & positive)
-
-    return True           # mixed case → safe default
-
-
-def parse_minor_remark(remark: str, course_hist: list, department: str = '') -> dict:
-    """
-    Classify a minor-program remark into actionable display categories,
-    filtered to only the sentences relevant to the student's department.
-
-    Returns a dict with keys:
-      prereq_unmet  – explicit prerequisite language + course not yet done
-      warning       – exclusion / cannot-count language
-      note          – general informational text
-    """
-    out: dict = {'prereq_unmet': None, 'warning': None, 'note': None}
-    if not remark or str(remark).strip().lower() in ('nan', 'none', ''):
-        return out
-    remark = str(remark).strip()
-
-    # ── Department-aware sentence filtering ──────────────────────────────────
-    sentences = re.split(r'(?<=\.)\s+', remark)
-    kept = [s for s in sentences if _sentence_applies(s, department)]
-    if not kept:
-        return out          # nothing relevant for this student's department
-    remark = ' '.join(kept)
-    # ────────────────────────────────────────────────────────────────────────
-
-    rl = remark.lower()
-
-    # 1. Explicit prerequisite language
-    prereq_m = re.search(
-        r'([A-Z]{2,3}\s?\d{3,4})\s+(?:is\s+(?:a\s+)?)?(?:mandatory\s+)?prerequisite\s+for'
-        r'|must\s+(?:first\s+)?complete\s+([A-Z]{2,3}\s?\d{3,4})\s+before'
-        r'|([A-Z]{2,3}\s?\d{3,4})\s+is\s+(?:a\s+)?pre-?req(?:uisite)?',
-        remark, re.IGNORECASE
-    )
-    if prereq_m:
-        codes = re.findall(r'[A-Z]{2,3}\s?\d{3,4}', prereq_m.group(0))
-        norm_hist = {c.replace(' ', '').upper() for c in course_hist}
-        missing   = [c for c in codes if c.replace(' ', '').upper() not in norm_hist]
-        if missing:
-            out['prereq_unmet'] = (
-                f"Minor requirement not met. Complete {', '.join(missing)} first"
-            )
-        out['note'] = remark
-        return out
-
-    # 2. Exclusion / cannot-count language → ⚠ warning
-    if re.search(
-        r'cannot\s+be\s+counted|not\s+be\s+counted|excluded|not\s+allowed|'
-        r'cannot\s+count|will\s+not\s+count',
-        rl
-    ):
-        out['warning'] = remark
-        return out
-
-    # 3. Everything else → ℹ note
-    out['note'] = remark
-    return out
 
 def recommender(student_id, Degree, year, department, desired_courses, manual_course_history=None, w_rrf=1, w_ps=0, prefer_minor_division = False):
     """
@@ -1188,23 +914,14 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
 
     returns          : list of eligible course codes
     """
-    # 1. Fetch course history
-    if student_id in data_dict:
-       course_hist = data_dict[student_id]
-       history_source = "auto"
-    else:
-      if manual_course_history is None:
-        return {
-            "need_manual_history": True
-        }
-      else:
-        course_hist = manual_course_history
-        history_source = "manual"
+    # 1. Course history (the caller passes the automatic history, or what the student typed in)
+    if manual_course_history is None:
+        return {"need_manual_history": True}
+    course_hist = manual_course_history
     
 
     # Build slot-number → core course name map for this student
-    current_cal_year = datetime.now().year
-    academic_year_start = current_cal_year if SEMESTER == 'Autumn' else current_cal_year - 1
+    academic_year_start = ACADEMIC_YEAR_START
     
     try:
         year_val = int(year)
@@ -1213,7 +930,7 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
         if clean_sid and len(clean_sid) >= 2 and clean_sid[:2].isdigit():
             year_val = 2000 + int(clean_sid[:2])
         else:
-            year_val = current_cal_year - 2 # Assume 3rd year default fallback
+            year_val = academic_year_start - 2  # Assume 3rd year default fallback
             
     year_in_program = academic_year_start - year_val + 1
     core_mask = (
@@ -1232,7 +949,7 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
     }
 
     # ── Branch-wise division allocation for multi-division core courses ─────────
-    # Division label → dept abbreviations (same token set as _REMARK_DEPT_ABBREVS).
+    # Division label → dept abbreviations (same token set as departments.DEPT_ABBREVS).
     # Update per semester alongside the slot table.
     CORE_DIVISION_BRANCHES = {
         'DE250': {
@@ -1278,7 +995,7 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
     i_a_r_courses = []
     t_s_c_courses = []
     
-    desired_courses = apply_grade_boost(desired_courses, w_ps)
+    desired_courses.sort(key=lambda x: x.get("raw_ts", 0), reverse=True)
     # 2. Loop over model-recommended courses
     seen_codes = set()
     for course in desired_courses:
@@ -1338,31 +1055,33 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
             if hd_status is not None:
                 r_status = hd_status
 
+        def entry(divisions, **extra):
+            meta = course_meta.get(course_code, {})
+            return {
+                "code":         course_code,
+                "name":         course_name,
+                "divisions":    divisions,
+                "has_minor":    has_minor,
+                "minor_only":   minor_only,
+                "slot":         meta.get("slot", "N/A"),
+                "instructor":   meta.get("instructor", "N/A"),
+                "description":  meta.get("description", ""),
+                "equiv":        equiv_map.get(course_code, {'regular': [], 'minor': []}),
+                "raw_rrf":      course.get("raw_rrf"),
+                "raw_ps":       course.get("raw_ps"),
+                "norm_rrf":     course.get("norm_rrf"),
+                "norm_ps":      course.get("norm_ps"),
+                "final_score":  course.get("raw_ts"),
+                "grade_stats":  grade_stats_db.get(course_code, None),
+                "minor_remark": course.get("minor_remark"),
+                "high_demand":  course["high_demand"],
+                **extra,
+            }
+
         if r_status != 'Valid':
             if 'year students' in r_status or r_status == 'Restricted' or course["high_demand"]:
-                meta = course_meta.get(course_code, {})
                 print(course_code, "GOING TO REJECTED")
-                rejected_courses.append({
-                    "code": course_code,
-                    "name": course_name,
-                    "divisions":  divs,
-                    "has_minor":  has_minor,
-                    "minor_only": minor_only,
-                    "high_demand": course["high_demand"],
-                    "slot": meta.get("slot", "N/A"),
-                    "instructor": meta.get("instructor", "N/A"),
-                    "description": meta.get("description", ""),
-                    "equiv": equiv_map.get(course_code.replace(' ', ''), {'regular': [], 'minor': []}),
-                    "score": course.get("score", 0),
-                    "reason": r_status,
-                    "raw_rrf": course.get("raw_rrf"),
-                    "raw_ps": course.get("raw_ps"),
-                    "norm_rrf": course.get("norm_rrf"),
-                    "norm_ps": course.get("norm_ps"),
-                    "final_score": course.get("raw_ts"),
-                    "grade_stats": grade_stats_db.get(course_code, None),
-                    "minor_remark": course.get("minor_remark")
-                })
+                rejected_courses.append(entry(divs, score=course.get("score", 0), reason=r_status))
             continue
 
         # 4. Check prerequisite
@@ -1378,164 +1097,39 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
             )
 
             if p_status != 'Valid':
-                meta = course_meta.get(course_code, {})
+                prereq_fields = dict(score=course.get("score", 0), remark=p_remark, minor_prereq=p_minor_prereq)
 
                 if p_status == 'Instructor approval required' or p_status == 'Instructor approval is conditional':
-                    divs_with_clash = [{
-                        **d,
-                        'clashes_with': clashing_core(d.get('slot_labels') or d.get('slot_num'), core_slot_to_courses),
-                    } for d in divs]
-
-                    if prefer_minor_division:
-                        non_m = [d for d in divs_with_clash if d['is_minor']] or divs_with_clash
-                    else:
-                        non_m = [d for d in divs_with_clash if not d['is_minor']] or divs_with_clash
-                    all_clash = all(bool(d['clashes_with']) for d in non_m)
+                    divs_with_clash, all_clash, default_div, default_idx = _divisions_with_clashes(
+                        divs, core_slot_to_courses, prefer_minor=prefer_minor_division)
 
                     if all_clash:
-                        default_div = next((d for d in non_m if not d['clashes_with']), non_m[0])
-                        default_idx = next(i for i, d in enumerate(divs_with_clash) if d is default_div)
-                        t_s_c_courses.append({
-                            "code": course_code,
-                            "name": course_name,
-                            "divisions": divs_with_clash,
-                            "has_minor": has_minor,
-                            "minor_only": minor_only,
-                            "slot": meta.get("slot", "N/A"),
-                            "instructor": meta.get("instructor", "N/A"),
-                            "description": meta.get("description", ""),
-                            "default_idx": default_idx,
-                            "equiv": equiv_map.get(course_code.replace(' ', ''), {'regular': [], 'minor': []}),
-                            "score": course.get("score", 0),
-                            "clashing_with": default_div['clashes_with'],
-                            "raw_rrf": course.get("raw_rrf"),
-                            "raw_ps": course.get("raw_ps"),
-                            "norm_rrf": course.get("norm_rrf"),
-                            "norm_ps": course.get("norm_ps"),
-                            "final_score": course.get("raw_ts"),
-                            "grade_stats": grade_stats_db.get(course_code, None),
-                            "minor_remark": course.get("minor_remark"),
-                            "high_demand": course["high_demand"],
-                        })
+                        t_s_c_courses.append(entry(divs_with_clash, default_idx=default_idx,
+                                                   score=course.get("score", 0),
+                                                   clashing_with=default_div['clashes_with']))
                     else:
                         reason = (p_remark if p_remark
                                     else p_status if p_status == 'Instructor approval required'
                                     else p_status + '. Contact them for more info.' if p_status == 'Instructor approval is conditional'
                                     else '')
-                        i_a_r_courses.append({
-                            "code": course_code,
-                            "name": course_name,
-                            "divisions": divs,
-                            "has_minor": has_minor,
-                            "minor_only": minor_only,
-                            "slot": meta.get("slot", "N/A"),
-                            "instructor": meta.get("instructor", "N/A"),
-                            "description": meta.get("description", ""),
-                            "equiv": equiv_map.get(course_code.replace(' ', ''), {'regular': [], 'minor': []}),
-                            "score": course.get("score", 0),
-                            "reason": reason,
-                            "remark": p_remark,
-                            "minor_prereq": p_minor_prereq,
-                            "raw_rrf": course.get("raw_rrf"),
-                            "raw_ps": course.get("raw_ps"),
-                            "norm_rrf": course.get("norm_rrf"),
-                            "norm_ps": course.get("norm_ps"),
-                            "final_score": course.get("raw_ts"),
-                            "grade_stats": grade_stats_db.get(course_code, None),
-                            "minor_remark": course.get("minor_remark"),
-                            "high_demand": course["high_demand"],
-                        })
+                        i_a_r_courses.append(entry(divs, reason=reason, **prereq_fields))
 
                 else:
-                    rejected_courses.append({
-                        "code": course_code,
-                        "name": course_name,
-                        "divisions": divs,
-                        "has_minor": has_minor,
-                        "minor_only": minor_only,
-                        "slot": meta.get("slot", "N/A"),
-                        "instructor": meta.get("instructor", "N/A"),
-                        "description": meta.get("description", ""),
-                        "equiv": equiv_map.get(course_code.replace(' ', ''), {'regular': [], 'minor': []}),
-                        "score": course.get("score", 0),
-                        "reason": p_status,
-                        "remark": p_remark,
-                        "minor_prereq": p_minor_prereq,
-                        "raw_rrf": course.get("raw_rrf"),
-                        "raw_ps": course.get("raw_ps"),
-                        "norm_rrf": course.get("norm_rrf"),
-                        "norm_ps": course.get("norm_ps"),
-                        "final_score": course.get("raw_ts"),
-                        "grade_stats": grade_stats_db.get(course_code, None),
-                        "minor_remark": course.get("minor_remark"),
-                        "high_demand": course["high_demand"],
-                    })
+                    rejected_courses.append(entry(divs, reason=p_status, **prereq_fields))
                 continue
 
 
         # 5. Check slot clash , per division, if applicable
-        meta = course_meta.get(course_code, {})
-        divs_with_clash = [{
-            **d,
-            'clashes_with': clashing_core(d.get('slot_labels') or d.get('slot_num'), core_slot_to_courses),
-        } for d in divs]
+        divs_with_clash, all_clash, default_div, default_idx = _divisions_with_clashes(divs, core_slot_to_courses)
+        clash_entry = entry(divs_with_clash, default_idx=default_idx,
+                            credits=course_meta.get(course_code, {}).get("credits", 6))
 
-        non_m = [d for d in divs_with_clash if not d['is_minor']] or divs_with_clash
-        all_clash   = all(bool(d['clashes_with']) for d in non_m)
-        default_div = next((d for d in non_m if not d['clashes_with']), non_m[0])
-        default_idx = next(i for i, d in enumerate(divs_with_clash) if d is default_div)
-
-        entry ={
-                "code":          course_code,
-                "name":          course_name,
-                "name":          course_name,
-                "divisions":  divs_with_clash,
-                "has_minor":  has_minor,
-                "minor_only": minor_only,
-                "slot":          meta.get("slot",        "N/A"),
-                "instructor":    meta.get("instructor",  "N/A"),
-                "description":   meta.get("description", ""),
-                "default_idx": default_idx,
-                "equiv": equiv_map.get(course_code.replace(' ', ''), {'regular': [], 'minor': []}),
-                "raw_rrf": course.get("raw_rrf"),
-                "raw_ps": course.get("raw_ps"),
-                "norm_rrf": course.get("norm_rrf"),
-                "norm_ps": course.get("norm_ps"),
-                "final_score": course.get("raw_ts"),
-                "grade_stats": grade_stats_db.get(course_code, None),
-                "high_demand": course["high_demand"],
-            }
-        
         if all_clash:
-            t_s_c_courses.append({
-                **entry,
-                "clashing_with": default_div['clashes_with'],
-            })
+            t_s_c_courses.append({**clash_entry, "clashing_with": default_div['clashes_with']})
             continue
-        
+
         # 6. Passed all checks
-        meta = course_meta.get(course_code, {})
-        eligible_courses.append({
-    "code": course_code,
-    "name": course_name,
-    "divisions":  divs_with_clash,
-    "has_minor":  has_minor,
-    "minor_only": minor_only,
-    "slot": meta.get("slot", "N/A"),
-    "instructor": meta.get("instructor", "N/A"),
-    "description": meta.get("description", ""),
-    "credits":     meta.get("credits", 6),
-    "default_idx": default_idx,
-    "equiv": equiv_map.get(course_code.replace(' ', ''), {'regular': [], 'minor': []}),
-    "raw_rrf": course.get("raw_rrf"),
-    "raw_ps": course.get("raw_ps"),
-    "norm_rrf": course.get("norm_rrf"),
-    "norm_ps": course.get("norm_ps"),
-    "final_score": course.get("raw_ts"),
-    "grade_stats": grade_stats_db.get(course_code, None),
-    "minor_remark": course.get("minor_remark"),
-    "high_demand": course["high_demand"],
-})
+        eligible_courses.append(clash_entry)
     print("Eligible list:")
     print([c["code"] for c in eligible_courses])
 
@@ -1551,13 +1145,9 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
     
     return {
         "course_history": course_hist,
-        "history_source": history_source,
         "eligible": eligible_courses,
         "i_a_r": i_a_r_courses,
         "t_s_c": t_s_c_courses,
         "rejected": rejected_courses
     }
 
-
-'''list_= recommender('24b0350','B.tech','2024','Chemical Engineering',['CS 213','SI 505','SI 427','CL 603','CL 688','SI 402'])
-print(list_)'''

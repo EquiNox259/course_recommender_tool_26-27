@@ -1149,6 +1149,10 @@ div, span, p, h1, h2, label, button, input, select, textarea, nav, a, li {
 }
  
 /* ── 18. Animations ──────────────────────────────────────────────── */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0);    }

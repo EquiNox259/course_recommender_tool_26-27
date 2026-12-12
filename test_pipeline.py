@@ -9,7 +9,8 @@ department = "Mechanical Engineering"
 query = "Machine Learning Foundational Math"
 
 # Use top_k=60 because thats also in app.py, and test interest-only mode (w_rrf=1.0, w_ps=0.0)
-desired_courses = get_candidate_courses(
+# get_candidate_courses returns (courses, is_valid, reject_reason, is_minor_query, minor_type_map)
+desired_courses, *_ = get_candidate_courses(
     query=query,
     student_history=[],
     top_k=60,

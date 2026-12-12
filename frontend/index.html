@@ -22,6 +22,7 @@
     </a>
   </div>
   <div class="nav-right">
+    <a href="/courses.html" class="nav-docs-link">Courses</a>
     <a href="#" id="nav-favs-link" class="nav-docs-link" onclick="event.preventDefault(); showFavouritesModal()"><span class="t-full">Favourites</span><span class="t-short">Favs</span></a>
     <a href="/documentation" class="nav-docs-link"><span class="t-full">Documentation</span><span class="t-short">Docs</span></a>
     <a href="/about" class="nav-docs-link">About</a>
@@ -330,14 +331,24 @@ async function api(path, body) {
     headers,
     body: JSON.stringify(body)
   });
-  const data = await res.json();
+  let data;
+  try {
+    data = await res.json();
+  } catch (e) {
+    // Non-JSON reply (e.g. an HTML error page from the server or a proxy)
+    data = null;
+  }
+  if (data === null && res.status !== 401) {
+    throw new Error(res.ok ? 'Unexpected response from the server' : `Server error (${res.status}). Please try again in a moment.`);
+  }
+  data = data || {};
   if (res.status === 401) {
     _authToken = null;
     sessionStorage.removeItem('dav_token');
     showOnly('section-send-otp');
     throw new Error(data.error || 'Please verify again');
   }
-  if (res.status === 403) {
+  if (res.status === 403 && data.is_banned) {
     const reasonEl = document.getElementById('banned-reason');
     if (reasonEl) {
       reasonEl.textContent = data.error || '🚫 Your account has been suspended due to repeated policy violations.';
@@ -388,7 +399,6 @@ async function doSendOtp() {
 try {
     const data = await api('/api/send-otp', { student_id: studentId });
     if (data.bypassed) {
-      setLoading(btn, false);
       _authToken = data.token;
       sessionStorage.setItem('dav_token', _authToken);
       sessionStorage.setItem('dav_sid', data.student_id);
@@ -411,12 +421,13 @@ try {
     } else {
         _otpToken = data.otp_token;
         document.getElementById('otp-sent-msg').innerHTML =
-          `An OTP has been sent to <strong>${data.email}</strong>. Valid for 10 minutes.`;
+          `An OTP has been sent to <strong>${esc(data.email)}</strong>. Valid for 10 minutes.`;
         showOnly('section-verify-otp');
     }
   } catch(e) {
     errEl.textContent = '⚠ ' + e.message;
     errEl.style.display = '';
+  } finally {
     setLoading(btn, false);
   }
 }
@@ -450,6 +461,7 @@ async function doVerifyOtp() {
   } catch(e) {
     errEl.textContent = '⚠ ' + e.message;
     errEl.style.display = '';
+  } finally {
     setLoading(btn, false);
   }
 }
@@ -468,6 +480,7 @@ async function doRecommend() {
   }
 
   _pendingRecommendArgs = { degree, year, department, interest, manual_history: '' };
+  sessionStorage.setItem('dav_profile', JSON.stringify({ degree, department }));   // pre-fills the Courses page
 
   const btn = document.getElementById('submit-btn');
   setLoading(btn, true);
@@ -569,6 +582,7 @@ async function doSignOut() {
 function renderResults(data) {
   const { eligible, i_a_r, t_s_c, rejected,
           query_fallback, is_minor_mode, is_valid, reject_reason } = data;
+  _popularityMode = data.popularity_mode;
 
   if (data.violation_warning) {
     showToast("⚠️ Warning: You have submitted multiple invalid queries. Your account will be suspended if you submit another.", "error");
@@ -590,10 +604,10 @@ function renderResults(data) {
     grid.innerHTML = `
         <div class="empty-result" style="display:block;">
             <div class="empty-title">
-                ${title}
+                ${esc(title)}
             </div>
             <div class="empty-sub">
-                ${sub}
+                ${esc(sub)}
             </div>
         </div>
     `;
@@ -688,6 +702,7 @@ function emptyMsg(key) {
 
 /* ── Favourites Controller ──────────────────────────────────── */
 let _favsData = null;
+let _popularityMode;   // set from /api/recommend: people score is department popularity (2nd-year batch)
 let _activeFavTab = 'eligible';
 
 function isFavourite(code) {
@@ -802,33 +817,6 @@ async function showFavouritesModal() {
 function closeFavouritesModal() {
   document.getElementById('favs-modal').style.display = 'none';
 }
-function removeFromFavs(btn, code) {
-  try {
-    let favs = getFavouritesList();
-    favs = favs.filter(f => f.code !== code);
-    saveFavouritesList(favs);
-    
-    // Update active page stars
-    document.querySelectorAll('.fav-star-btn').forEach(starBtn => {
-      if (starBtn.getAttribute('data-fav-code') === code) {
-        starBtn.textContent = '☆';
-        starBtn.style.color = 'var(--ts)';
-      }
-    });
-
-    // Update modal list view
-    if (_favsData) {
-      for (const key of ['eligible', 'i_a_r', 't_s_c', 'rejected']) {
-        if (_favsData[key]) {
-          _favsData[key] = _favsData[key].filter(c => c.code !== code);
-        }
-      }
-      renderFavsResults();
-    }
-  } catch (e) {
-    console.error('Failed to remove favourite:', e);
-  }
-}
 function renderFavsResults() {
   if (!_favsData) return;
   const { eligible, i_a_r, t_s_c, rejected } = _favsData;
@@ -935,7 +923,7 @@ function buildEntry(c, section, isMinorMode, isLast) {
       <span class="entry-name">: ${esc(c.name)}</span>
       ${minorLabelHtml}
       <span class="entry-actions" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-        <button data-fav-code="${esc(c.code)}" class="fav-star-btn" style="background:none;border:none;cursor:pointer;font-size:20px;padding:4px;line-height:1;${starColor}outline:none;" onclick="event.stopPropagation(); toggleFavourite(this, '${esc(c.code)}', '${esc(c.name)}')">${starIcon}</button>
+        <button data-fav-code="${esc(c.code)}" data-fav-name="${esc(c.name)}" class="fav-star-btn" style="background:none;border:none;cursor:pointer;font-size:20px;padding:4px;line-height:1;${starColor}outline:none;" onclick="event.stopPropagation(); toggleFavourite(this, this.dataset.favCode, this.dataset.favName)">${starIcon}</button>
         <span class="entry-chevron" onclick="event.stopPropagation(); toggleEntry(this.closest('.entry'))">&#9662;</span>
       </span>
     </div>`;
@@ -945,15 +933,16 @@ function buildEntry(c, section, isMinorMode, isLast) {
     html += `<div class="entry-div-wrap"><select class="div-select" onclick="event.stopPropagation()" onchange="switchDivision(this)">`;
     (c.divisions || []).forEach((d, i) => {
       const instrSuffix = (d.division && !d.is_minor) ? ` — ${esc(d.instructor)}` : '';
-      html += `<option value="${i}" data-slot-num="${esc(d.slot_num||'N/A')}" data-instructor="${esc(d.instructor)}" data-is-minor="${d.is_minor?'true':'false'}">${esc(d.label)}${instrSuffix}</option>`;
+      html += `<option value="${i}"${i === (c.default_idx || 0) ? ' selected' : ''} data-slot-num="${esc(d.slot_num||'N/A')}" data-instructor="${esc(d.instructor)}" data-is-minor="${d.is_minor?'true':'false'}">${esc(d.label)}${instrSuffix}</option>`;
     });
     html += `</select></div>`;
   }
 
-  /* ── meta ── */
+  /* ── meta (slot/instructor of the division the dropdown starts on) ── */
+  const shownDiv = (c.divisions || []).length ? defDivObj : c;
   html += `<div class="entry-meta">
-    <strong>Slot</strong>&nbsp;:&nbsp;<span class="div-slot">${esc(cleanSlot(c.slot))}</span><br>
-    <strong>Instructor</strong>&nbsp;:&nbsp;<span class="div-instructor">${esc(cleanInstructor(c.instructor))}</span>
+    <strong>Slot</strong>&nbsp;:&nbsp;<span class="div-slot">${esc(cleanSlot(shownDiv.slot || c.slot))}</span><br>
+    <strong>Instructor</strong>&nbsp;:&nbsp;<span class="div-instructor">${esc(cleanInstructor(shownDiv.instructor || c.instructor))}</span>
   </div>`;
 
   /* ── equiv ── */
@@ -1012,10 +1001,14 @@ function buildEntry(c, section, isMinorMode, isLast) {
   }
 
   if ((c.norm_ps || 0) > 0) {
-    const _batch = parseInt(document.getElementById('year').value, 10);
-    const _now   = new Date();
-    const _acadYear = _now.getMonth() >= 6 ? _now.getFullYear() : _now.getFullYear() - 1;
-    const _psLabel  = (_acadYear - _batch === 1) ? 'Popularity Score' : 'Co-enrollment Score';
+    let _isPopularity = _popularityMode;
+    if (_isPopularity === undefined) {   // older backend without popularity_mode: estimate from the date
+      const _batch = parseInt(document.getElementById('year').value, 10);
+      const _now   = new Date();
+      const _acadYear = _now.getMonth() >= 6 ? _now.getFullYear() : _now.getFullYear() - 1;
+      _isPopularity = (_acadYear - _batch === 1);
+    }
+    const _psLabel  = _isPopularity ? 'Popularity Score' : 'Co-enrollment Score';
     scores.push(
       `<span><strong>${_psLabel}</strong>: ${((c.norm_ps || 0) * 100).toFixed(1)}% &nbsp</span>`
     );
@@ -1087,7 +1080,10 @@ function buildGradeStats(gradeStats) {
 function initSelects() {
   document.querySelectorAll('.field select').forEach(function(sel) {
     function upd() { sel.classList.toggle('has-value', !!sel.value); }
-    sel.addEventListener('change', upd);
+    if (!sel.dataset.bound) {
+      sel.addEventListener('change', upd);
+      sel.dataset.bound = '1';
+    }
     upd();
   });
 }
@@ -1273,8 +1269,13 @@ document.addEventListener('keydown', function(e) {
   if (e.key !== 'Enter') return;
   const sendOtpSection   = document.getElementById('section-send-otp');
   const verifyOtpSection = document.getElementById('section-verify-otp');
-  if (sendOtpSection   && sendOtpSection.style.display   !== 'none') { e.preventDefault(); doSendOtp(); }
-  else if (verifyOtpSection && verifyOtpSection.style.display !== 'none') { e.preventDefault(); doVerifyOtp(); }
+  if (sendOtpSection && sendOtpSection.style.display !== 'none') {
+    e.preventDefault();
+    if (!document.getElementById('send-otp-btn').disabled) doSendOtp();
+  } else if (verifyOtpSection && verifyOtpSection.style.display !== 'none') {
+    e.preventDefault();
+    if (!document.getElementById('verify-otp-btn').disabled) doVerifyOtp();
+  }
 });
 
 /* ── Session restore on load ─────────────────────────────────── */

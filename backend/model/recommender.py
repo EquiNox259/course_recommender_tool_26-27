@@ -6,11 +6,12 @@ import numpy as np
 import pandas as pd
 import faiss
 import re
+from functools import lru_cache
 from sentence_transformers import SentenceTransformer
 from model.people_score import clean_student_course_string
-from config import MODEL_ASSETS_DIR, MODEL_DATA_DIR, RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, CORE_COURSES_PATH, MINOR_COURSES_PATH, SEMESTER
+from config import MODEL_ASSETS_DIR, MODEL_DATA_DIR, CORE_COURSES_PATH, MINOR_COURSES_PATH, SEMESTER, year_of_study
+from departments import DEPT_ABBREVS as CODE_TO_DEPT, DEPARTMENT_TO_CODE, DEPT_TO_ABBREVS as _DEPT_TO_ABBREVS
 from model.llm_service import LLMService
-import time
 
 
 MODEL_PATH = os.path.join(MODEL_ASSETS_DIR, "course_encoder_new")
@@ -24,54 +25,6 @@ else:
 
 # Load the people score matrix asset globally when the server boots up
 PEOPLE_SCORE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "people_score_matrix.pkl")
-DEPARTMENT_TO_CODE = {
-    "Aerospace Engineering": "AE",
-    "Computer Science and Engineering": "CS",
-    "Chemical Engineering": "CL",
-    "Chemistry": "CH",
-    "Civil Engineering": "CE",
-    "Economics": "EC",
-    "Electrical Engineering": "EE",
-    "Energy Science and Engineering": "EN",
-    "Environmental Science and Engineering": "ES",
-    "Applied Geophysics": "GP",
-    "Industrial Engineering and Operations Research": "IE",
-    "Mathematics": "MA",
-    "Mechanical Engineering": "ME",
-    "Metallurgical Engineering and Materials Science": "MM",
-    "Physics": "PH",
-}
-
-CODE_TO_DEPT: dict = {
-    'AE':    'Aerospace Engineering',
-    'BB':    'Biosciences and Bioengineering',
-    'CE':    'Civil Engineering',
-    'CL':    'Chemical Engineering',
-    'CS':    'Computer Science and Engineering',
-    'CH':    'Chemistry',
-    'EE':    'Electrical Engineering',
-    'EN':    'Energy Science and Engineering',
-    'EP':    'Engineering Physics',
-    'ES':    'Environmental Science and Engineering',
-    'ESE':   'Environmental Science and Engineering',
-    'GNR':   'Centre of Studies in Resources Engineering',
-    'GP':    'Applied Geophysics',
-    'HSS':   'Humanities & Social Science',
-    'IE':    'Industrial Engineering and Operations Research',
-    'IEOR':  'Industrial Engineering and Operations Research',
-    'MA':    'Mathematics',
-    'ME':    'Mechanical Engineering',
-    'MEMS':  'Metallurgical Engineering and Materials Science',
-    'MM':    'Metallurgical Engineering and Materials Science',
-    'PH':    'Physics',
-    'SC':    'Systems and Control',
-    'SOM':   'Shailesh J. Mehta School of Management',
-}
-
-# ── Comprehensive remark-abbreviation → full department name ──────────────
-_DEPT_TO_ABBREVS: dict = {}
-for _abbr, _full in CODE_TO_DEPT.items():
-    _DEPT_TO_ABBREVS.setdefault(_full, set()).add(_abbr)
 
 
 def _sentence_applies(sentence: str, student_dept: str) -> bool:
@@ -133,26 +86,8 @@ def _flatten_minor_remark(parsed: dict) -> str:
     frontend contract (c.minor_remark as a plain string) unchanged."""
     return parsed.get('prereq_unmet') or parsed.get('warning') or parsed.get('note') or ''
 
-DEPT_TO_DIC = {
-    "AE": "AE 103",
-    "CE": "CE 103",
-    "CL": "CL 102",
-    "CH": "CH 105",
-    "CS": "CS 108",
-    "EE": "EE 103",
-    "EN": "EN 110",
-    "ES": "ES 101",
-    "IE": "IE 101",
-    "GP": "GP 101",
-    "MA": "MA 105",
-    "ME": "ME 103",
-    "MM": "MM 105",
-    "PH": "PH 110",
-}
-
 try:
     with open(PEOPLE_SCORE_PATH, "rb") as f:
-        semester = "autumn" 
         ps_matrix_data = pickle.load(f)
         department_popularity = ps_matrix_data["external_popularity"]
     print("[SUCCESS] Loaded People Score similarity matrix asset.")
@@ -263,8 +198,16 @@ core_course_codes = set(
 description_lookup = (
     df_courses
     .set_index("Course Code")["Description"]
-    .fillna("")
     .to_dict()
+)
+
+# Course code -> metadata row (first row per code)
+course_lookup = (
+    df_courses
+    .assign(_code=lambda x: x["Course Code"].astype(str).str.strip().str.upper())
+    .drop_duplicates("_code")
+    .set_index("_code")
+    .to_dict("index")
 )
 
 def build_candidate_pool(student_history=None,
@@ -381,6 +324,23 @@ def build_candidate_pool(student_history=None,
     return pool
 
 
+@lru_cache(maxsize=None)
+def _sophomore_max_popularity(student_department) -> float:
+    dept_pop = ps_matrix_data.get("sophomore_popularity", {}).get(student_department, {})
+    return max(dept_pop.values()) if dept_pop else 0
+
+
+def is_sophomore(year):
+    """True for the batch in its 2nd year: it has little history, so it is scored by department popularity."""
+    return year_of_study(year) == 2
+
+
+@lru_cache(maxsize=256)
+def _clean_history(student_history: tuple) -> tuple:
+    """Normalised history codes (order kept: the people score weights recent courses more)."""
+    return tuple(c for c in (clean_student_course_string(h) for h in student_history) if c)
+
+
 def calculate_people_score(
     student_history,
     target_course_code,
@@ -388,31 +348,28 @@ def calculate_people_score(
     year=None,
 ):
     """
-    If use_department_popularity=True (recommended for browse mode),
-    returns department popularity instead of similarity score.
+    People score of one course (or a dict of scores for a list of courses).
+    For the sophomore batch it is the course's normalised popularity within the student's
+    department; otherwise it is the recency-weighted co-enrolment similarity to the history.
 
     target_course_code can be:
         - "CS 419"
         - ["CS 419", "EE 782", ...]
     """
-    if "department_popularity" in ps_matrix_data:
-        dp = ps_matrix_data["department_popularity"]
-
     if not ps_matrix_data:
         if isinstance(target_course_code, (list, tuple, set)):
             return {c: 0.0 for c in target_course_code}
         return 0.0
 
     # Sophomore browse mode
-    if year == "2025":
+    if is_sophomore(year):
         dept_pop = ps_matrix_data.get("sophomore_popularity", {}).get(student_department, {})
+        max_score = _sophomore_max_popularity(student_department)
         def popularity(course):
             clean = str(course).strip().upper()
             score = dept_pop.get(clean, 0)
-            if dept_pop:
-                max_score = max(dept_pop.values())
-                if max_score > 0:
-                    score /= max_score
+            if max_score > 0:
+                score /= max_score
             return float(score)
 
         if isinstance(target_course_code, (list, tuple, set)):
@@ -431,6 +388,7 @@ def calculate_people_score(
 
     course_to_idx = ps_matrix_data["course_to_idx"]
     similarity_matrix = ps_matrix_data["similarity_matrix"]
+    clean_history = _clean_history(tuple(student_history))
 
     def score_one(course):
         clean_target = str(course).strip().upper()
@@ -440,13 +398,6 @@ def calculate_people_score(
 
         target_idx = course_to_idx[clean_target]
         final_score = 0.0
-
-        clean_history = []
-
-        for c in student_history:
-            cleaned = clean_student_course_string(c)
-            if cleaned:
-                clean_history.append(cleaned)
 
         for i, hist_course in enumerate(reversed(clean_history), start=1):
             if hist_course in course_to_idx:
@@ -569,10 +520,51 @@ def compute_rrf(semantic_codes, keyword_codes, k=60):
     return sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)
 
 
+def query_weights(has_keywords, easy_grading, popular):
+    """(w_rrf, w_ps, w_grade): weights of text relevance, people score and grading in the final score."""
+    if not has_keywords:
+        if easy_grading and popular:
+            return 0.00, 0.50, 0.50
+        if popular:
+            return 0.00, 1.00, 0.00
+        if easy_grading:
+            return 0.00, 0.00, 1.00
+        return 0.00, 1.00, 0.00   # default empty search: 100% peer history
+    if easy_grading and popular:
+        return 0.60, 0.20, 0.20
+    if popular:
+        return 0.70, 0.30, 0.00
+    if easy_grading:
+        return 0.70, 0.00, 0.30
+    return 1.00, 0.00, 0.00
+
+
+def _query_fields(processed_query, query):
+    """Pull the search keywords and constraints out of the LLM-parsed query."""
+    constraints = processed_query.get("constraints") or {}
+    common_only = constraints.get("common_only", False)
+    if not common_only and query:
+        q_lower = str(query).lower()
+        if any(w in q_lower for w in ["common", "shared", "overlap", "intersection", "both"]):
+            common_only = True
+    return {
+        "primary_keywords":    processed_query.get("primary", []),
+        "constraints":         constraints,
+        "minor":               constraints.get("minor", []),
+        "include_departments": constraints.get("include_departments", []),
+        "exclude_departments": constraints.get("exclude_departments", []),
+        "exclude_courses":     constraints.get("exclude_courses", []),
+        "easy_grading":        constraints.get("easy_grading", False),
+        "popular":             constraints.get("popular", False),
+        "common_only":         common_only,
+    }
+
+
 def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps=1.0, degree=None, year=None, department=None, processed_query=None):
     """Unified entrypoint called by app.py."""
-    llm = LLMService()
-    query = " ".join(CODE_TO_DEPT.get(w.upper(), w) for w in query.split())   # expand dept codes
+    llm = None   # Gemini client, created only when a call is actually needed
+    # Expand department codes typed in capitals ("ME", "CS"); lowercase words such as "me" are left as typed
+    query = " ".join(CODE_TO_DEPT.get(w, w) if w.isupper() else w for w in query.split())
     clean_query = query.lower().strip()
     student_dept = DEPARTMENT_TO_CODE.get(
         str(department).strip(),
@@ -582,6 +574,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
     print(f"[PRE-PROCESSING] Original Query: '{query}'")
     try:
         if processed_query is None and clean_query:
+            llm = LLMService()
             processed_query = llm.rephrase_and_extract_intent(query)
             print("intent detected")
         if processed_query is None and not clean_query:
@@ -609,26 +602,8 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 f"[QUERY REJECTED] {processed_query.get('reject_reason', 'Invalid query')}"
             )
             return [], False, processed_query.get("reject_reason", "Invalid query"), False, {}
-    
-        semantic_query = processed_query.get("combined", [])
-        primary_keywords = processed_query.get("primary", [])
-        secondary_keywords = processed_query.get("secondary", [])
-        expanded_keywords = processed_query.get("expanded", [])
-        constraints = processed_query.get("constraints") or {}
-        include_courses = constraints.get("include_courses", [])
-        minor = constraints.get("minor", [])
-        include_departments = constraints.get("include_departments", [])
-        exclude_courses = constraints.get("exclude_courses", [])
-        exclude_departments = constraints.get("exclude_departments", [])
-        easy_grading = constraints.get("easy_grading", False)
-        popular = constraints.get("popular", False)
-        common_only = constraints.get("common_only", False)
-        if not common_only and query:
-            q_lower = str(query).lower()
-            if any(w in q_lower for w in ["common", "shared", "overlap", "intersection", "both"]):
-                common_only = True
 
-        print(f"[PRE-PROCESSING] LLM Optimized Query: '{processed_query}'")
+        fields = _query_fields(processed_query, query)
     except Exception as e:
         print(f"[WARNING] LLM query optimization failed: {e}. Falling back to baseline query.")
         processed_query = {
@@ -647,30 +622,23 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 "common_only": False
             }
         }
-        is_valid = processed_query["is_valid"]
-        semantic_query = processed_query["combined"]
-        primary_keywords = processed_query["primary"]
-        secondary_keywords = processed_query["secondary"]
-        expanded_keywords = processed_query["expanded"]
-        constraints = processed_query["constraints"]
-        minor = constraints.get("minor", [])
-        easy_grading = constraints.get("easy_grading", False)
-        popular = constraints.get("popular", False)
-        common_only = constraints.get("common_only", False)
-        if not common_only and query:
-            q_lower = str(query).lower()
-            if any(w in q_lower for w in ["common", "shared", "overlap", "intersection", "both"]):
-                common_only = True
-    
+        fields = _query_fields(processed_query, query)
+
+    primary_keywords = fields["primary_keywords"]
+    constraints = fields["constraints"]
+    minor = fields["minor"]
+    easy_grading = fields["easy_grading"]
+    popular = fields["popular"]
+
     candidate_pool = build_candidate_pool(
         student_history=student_history,
-        include_departments=include_departments,
-        exclude_departments=exclude_departments,
-        exclude_courses=exclude_courses,
+        include_departments=fields["include_departments"],
+        exclude_departments=fields["exclude_departments"],
+        exclude_courses=fields["exclude_courses"],
         minor=minor,
         degree=degree,
         department=department,
-        common_only=common_only
+        common_only=fields["common_only"]
     )
 
     is_minor_query = bool(minor)
@@ -690,12 +658,6 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         student_history = []
     
     try:
-        description_lookup = (
-            df_courses
-            .set_index("Course Code")["Description"]
-            .to_dict()
-        )
-
         # 1. Generate the initial candidate list (RRF of semantic & keyword search)
         if primary_keywords:
             semantic_query_text = " ".join(
@@ -715,69 +677,21 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         else:
             all_fused_candidates = []
 
-        # Dynamic weights assignment
-        if not primary_keywords:
-            if easy_grading and popular:
-                w_rrf = 0.00
-                w_ps = 0.50
-                w_grade = 0.50
-            elif popular:
-                w_rrf = 0.00
-                w_ps = 1.00
-                w_grade = 0.00
-            elif easy_grading:
-                w_rrf = 0.00
-                w_ps = 0.00
-                w_grade = 1.00
-            else:
-                # Default empty search: 100% peer history (same as baseline)
-                w_rrf = 0.00
-                w_ps = 1.00
-                w_grade = 0.00
-        else:
-            if easy_grading and popular:
-                w_rrf = 0.60
-                w_ps = 0.20
-                w_grade = 0.20
-            elif popular:
-                w_rrf = 0.70
-                w_ps = 0.30
-                w_grade = 0.00
-            elif easy_grading:
-                w_rrf = 0.70
-                w_ps = 0.00
-                w_grade = 0.30
-            else:
-                w_rrf = 1.00
-                w_ps = 0.00
-                w_grade = 0.00
+        w_rrf, w_ps, w_grade = query_weights(bool(primary_keywords), easy_grading, popular)
 
         # Build initial candidate pool
         candidates_enriched = []
         seen_codes = set()
         
-        # Helper to get course details
-        course_lookup = (
-            df_courses
-            .assign(
-                _code=lambda x:
-                x["Course Code"]
-                .astype(str)
-                .str.strip()
-                .str.upper()
-            )
-            .drop_duplicates("_code")                
-            .set_index("_code")
-            .to_dict("index")
-        )
         # Extract exact course codes from query
         exact_match_courses = []
         if query:
             temp_query = str(query).upper()
-            # Reverse map full department names to abbreviations
-            for code, full_name in CODE_TO_DEPT.items():
-                temp_query = temp_query.replace(full_name.upper(), code)
+            # Reverse map full department names to abbreviations: primary course prefixes first
+            # (so "Metallurgical ... Science 732" becomes MM 732, not MEMS 732), then the rest
             for full_name, code in DEPARTMENT_TO_CODE.items():
+                temp_query = temp_query.replace(full_name.upper(), code)
+            for code, full_name in CODE_TO_DEPT.items():
                 temp_query = temp_query.replace(full_name.upper(), code)
                 
             codes_found = re.findall(r'\b([A-Z]{2,4})\s?(\d{3,4})([A-Z]?)\b', temp_query)
@@ -828,11 +742,12 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 exclusions = core_course_codes.union(set(str(c).strip().upper() for c in student_history if c))
                 df_electives = df_courses[~df_courses["Course Code"].astype(str).str.strip().str.upper().isin(exclusions)]
                 
+                pool_codes = set(candidate_pool["Course Code"].astype(str).str.strip().str.upper())
                 ps_vals_2 = {}
                 for code in df_electives["Course Code"].unique():
                     clean_code = str(code).strip().upper()
                     # Check if it is in candidate_pool
-                    if clean_code in candidate_pool["Course Code"].astype(str).str.strip().str.upper().values:
+                    if clean_code in pool_codes:
                         ps_vals_2[clean_code] = calculate_people_score(student_history, clean_code, student_dept, year)
                     
                 top_50_ps = sorted(ps_vals_2.items(), key=lambda item: item[1], reverse=True)[:50]
@@ -960,7 +875,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
             pop_filter_ran = True
             
             # Determine threshold dynamically based on year and department
-            if year == "2025":
+            if is_sophomore(year):
                 dept_pop = ps_matrix_data.get("sophomore_popularity", {}).get(student_dept, {})
                 non_zero_pops = [v for v in dept_pop.values() if v > 0]
                 threshold = np.percentile(non_zero_pops, 30) if non_zero_pops else 1.0
@@ -972,7 +887,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
             filtered_candidates = []
             for c in candidates_enriched:
                 clean_code = c["code"].strip().upper()
-                if year == "2025":
+                if is_sophomore(year):
                     pop_score = ps_matrix_data.get("sophomore_popularity", {}).get(student_dept, {}).get(clean_code, 0)
                 else:
                     pop_score = ps_matrix_data.get("external_popularity", {}).get(clean_code, 0)
@@ -1032,97 +947,40 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
 
     except Exception as e:
         print(f"\n[CRITICAL LOCAL PIPELINE EXCEPTION]: {e}")
-        import traceback
         traceback.print_exc()
         return [], True, "", is_minor_query, requested_minor_types
   
-    try:
-        if clean_query:
-            # If there are no primary keywords, we bypass the LLM filter and return all candidates directly
-            if not primary_keywords:
-                fallback_output = []
-                for c in candidates_enriched:
-                    code = c["code"]
-                    fallback_output.append({
-                        "code": code,
-                        "name": c["name"],
-                        "description": c["description"],
-                        "raw_rrf": c["raw_rrf"],
-                        "raw_ps": c["raw_ps"],
-                        "norm_rrf": c["norm_rrf"],  
-                        "norm_ps": c["norm_ps"], 
-                        "raw_ts" : c["combined_score"],
-                        "easy_grading": easy_grading,
-                        "popular": popular,
-                        "minor_remark": _flatten_minor_remark(
-                        parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
-                    })
-                return fallback_output, True, "", is_minor_query, requested_minor_types
+    def to_output(c):
+        return {
+            "code": c["code"],
+            "name": c["name"],
+            "description": c["description"],
+            "raw_rrf": c["raw_rrf"],
+            "raw_ps": c["raw_ps"],
+            "norm_rrf": c["norm_rrf"],
+            "norm_ps": c["norm_ps"],
+            "raw_ts": c["combined_score"],
+            "easy_grading": easy_grading,
+            "popular": popular,
+            "minor_remark": _flatten_minor_remark(
+                parse_minor_remark(requested_minor_remarks.get(c["code"], ""), student_history, department)),
+        }
 
-            cleaned_json_string = llm.filter_courses(query, processed_query, llm_input_pool)
-            parsed_data = json.loads(cleaned_json_string)
-            valid_codes = set(str(c).strip().upper() for c in parsed_data.get("valid_course_codes", []))
-            
-            final_output = []
-            for c in llm_input_pool:
-                code = c["code"]
-                if code in valid_codes:
-                    final_output.append({
-                        "code": code,
-                        "name": c["name"],
-                        "description": c["description"],
-                        "raw_rrf": c["raw_rrf"],
-                        "raw_ps": c["raw_ps"],
-                        "norm_rrf": c["norm_rrf"],
-                        "norm_ps": c["norm_ps"], 
-                        "raw_ts" : c["combined_score"],
-                        "easy_grading": easy_grading,
-                        "popular": popular,
-                        "minor_remark": _flatten_minor_remark(
-                        parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
-                    })
-                    if len(final_output) == top_k:
-                        break
-            return final_output, True, "", is_minor_query, requested_minor_types
-        else:
-        # No query text at all -- nothing to filter by, return the ranked pool directly
-            fallback_output = []
-            for c in candidates_enriched:
-                code = c["code"]
-                fallback_output.append({
-                    "code": code,
-                    "name": c["name"],
-                    "description": c["description"],
-                    "raw_rrf": c["raw_rrf"],
-                    "raw_ps": c["raw_ps"],
-                    "norm_rrf": c["norm_rrf"],
-                    "norm_ps": c["norm_ps"],
-                    "raw_ts": c["combined_score"],
-                    "easy_grading": easy_grading,
-                    "popular": popular,
-                    "minor_remark": _flatten_minor_remark(
-                        parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
-                })
-            return fallback_output, True, "", is_minor_query, requested_minor_types
+    try:
+        # No query text, or no topic keywords (e.g. "cminds minor courses"): nothing for the
+        # LLM to filter by, so return the whole ranked pool directly.
+        if not clean_query or not primary_keywords:
+            return [to_output(c) for c in candidates_enriched], True, "", is_minor_query, requested_minor_types
+
+        if llm is None:
+            llm = LLMService()
+        cleaned_json_string = llm.filter_courses(query, processed_query, llm_input_pool)
+        parsed_data = json.loads(cleaned_json_string)
+        valid_codes = set(str(c).strip().upper() for c in parsed_data.get("valid_course_codes", []))
+
+        final_output = [to_output(c) for c in llm_input_pool if c["code"] in valid_codes][:top_k]
+        return final_output, True, "", is_minor_query, requested_minor_types
 
     except Exception as e:
         print(f"\n[WARNING - GEMINI FILTER FAILED]: {e}. Falling back to pre-filtered rank pool.")
-        
-        fallback_output = []
-        for c in llm_input_pool[:top_k]:
-            code = c["code"]
-            fallback_output.append({
-                "code": code,
-                "name": c["name"],
-                "description": c["description"],
-                "raw_rrf": c["raw_rrf"],
-                "raw_ps": c["raw_ps"],
-                "norm_rrf": c["norm_rrf"],  
-                "norm_ps": c["norm_ps"], 
-                "raw_ts" : c["combined_score"],
-                "easy_grading": easy_grading,
-                "popular": popular,
-                "minor_remark": _flatten_minor_remark(
-                parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
-            })
-        return fallback_output, True, "", is_minor_query, requested_minor_types
+        return [to_output(c) for c in llm_input_pool[:top_k]], True, "", is_minor_query, requested_minor_types
