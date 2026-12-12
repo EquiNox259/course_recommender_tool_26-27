@@ -61,6 +61,7 @@
       <li><a class="toc-sub" href="#minor">Minor Recommendations</a></li>
       <li><a class="toc-sub" href="#grading">Easy Grading Preference</a></li>
       <li><a href="#eligibility">3. Eligibility Engine</a></li>
+      <li><a class="toc-sub" href="#guest">Guest Sessions</a></li>
       <li><a href="#interface">4. Interface</a></li>
       <li><a href="#summary">5. Summary</a></li>
     </ul>
@@ -339,6 +340,23 @@
           <div class="elig-label">&#9888; Not Eligible</div>
           <div class="elig-desc">Fails restriction or prerequisite. Additional conditions are also shown.</div>
         </div>
+      </div>
+
+      <h3 class="doc-subsection-title" id="guest">3.1 Guest Sessions</h3>
+      <div class="doc-body">
+        <p>
+          Anyone can choose <strong>Continue as guest</strong> instead of signing in with a roll number.
+          A guest picks their degree, batch year and department, and gets recommendations without a course history:
+        </p>
+        <ul>
+          <li>Course restrictions for the chosen degree, year and department, slot clashes with core courses
+              and instructor-consent rules still apply.</li>
+          <li>Prerequisites and already-completed courses are <strong>not</strong> checked, because there is no
+              record to check them against. Each course card shows its listed prerequisite instead.</li>
+          <li>Nothing is stored: the session lives only in the open page (a reload ends it), favourites are kept
+              in memory, and no usage, violation or feedback records are written.</li>
+        </ul>
+        <p>Guest sessions can be switched off on the server with <code>ALLOW_GUEST=false</code>.</p>
       </div>
     </section>
 

@@ -36,3 +36,15 @@ gsheets_service_account.json
 # Local Violations & Usage Database
 backend/dataset/violations_local.json
 backend/dataset/usage_local.json
+
+# Local virtual environments, logs and OS/editor clutter
+venv/
+.venv/
+*.log
+.DS_Store
+Thumbs.db
+.pytest_cache/
+wandb/
+checkpoints/
+*.pt
+*.ckpt

@@ -53,6 +53,11 @@ GRADES_SOURCES = [
 GRADES_2024_PATH, GRADES_2025_PATH = (path for _, path in GRADES_SOURCES)   # older names, still accepted
 
 
+# Guest sessions (no sign-in, no history, nothing stored). Set ALLOW_GUEST=false to turn them off.
+ALLOW_GUEST = os.environ.get("ALLOW_GUEST", "true").strip().lower() == "true"
+GUEST_SESSION_SEC = int(os.environ.get("GUEST_SESSION_SEC", 4 * 3600))
+
+
 def year_of_study(batch_year):
     """Year of study in this academic year for a batch (joining year), e.g. 2025 -> 2 in 2026-27; None if unknown."""
     try:

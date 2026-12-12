@@ -487,7 +487,9 @@ def check_restriction(Degree,year,department,course_code, data=data_modified, is
     return results[0] if results else 'Restricted'
 
 #check prerequsite
-def check_prereq(course_code,course_hist,degree = None, department=None, data=df_prereq):
+def check_prereq(course_code,course_hist,degree = None, department=None, data=df_prereq, history_known=True):
+    # history_known=False (guest session): there is no course record to check against, so course
+    # prerequisites are treated as met; instructor-consent rules still apply.
     # Normalize course_code to a stripped uppercase code (without spaces)
     course_code = str(course_code).replace(" ", "").upper().strip()
     # Normalize course_hist to a set of stripped uppercase codes (without spaces)
@@ -533,7 +535,7 @@ def check_prereq(course_code,course_hist,degree = None, department=None, data=df
         candidate_rows = with_courses
     first_result = None
     for row in candidate_rows:
-        result = _check_prereq_row(row, course_code, course_hist)
+        result = _check_prereq_row(row, course_code, course_hist, history_known)
         if not result[0].startswith('Prerequisite not met'):
             return result
         if first_result is None:
@@ -643,7 +645,7 @@ def _prereq_expression_met(expr, course_hist):
     return result
 
 
-def _check_prereq_row(row, course_code, course_hist):
+def _check_prereq_row(row, course_code, course_hist, history_known=True):
     """Prerequisite status of a single prerequisite-sheet row: (status, remark, minor_prereq)."""
     prereq   = row['Courses']
     approval = row['InstructorConsent']
@@ -707,6 +709,9 @@ def _check_prereq_row(row, course_code, course_hist):
 
     if remark_has_approval and approval not in ('Required', 'Conditional'):
         approval = 'Required'
+
+    if not history_known:
+        extra_status = None
     
     if isinstance(prereq, str):
         prereq = re.sub(r'\s+(\d)', r'\1', prereq).upper()
@@ -724,6 +729,9 @@ def _check_prereq_row(row, course_code, course_hist):
         if extra_status:
             return extra_status, remark, minor_prereq
         return 'Instructor approval required', remark, minor_prereq
+
+    if not history_known:
+        return _approval_status(approval, None), remark, minor_prereq
 
     try:
         met = _prereq_expression_met(str(prereq), course_hist)
@@ -1340,7 +1348,7 @@ def get_ambiguous_core_slot_options(degree, department, batch_year, course_hist=
     return result
 
 
-def recommender(student_id, Degree, year, department, desired_courses, manual_course_history=None, w_rrf=1, w_ps=0, prefer_minor_division = False, core_slot_choices=None):
+def recommender(student_id, Degree, year, department, desired_courses, manual_course_history=None, w_rrf=1, w_ps=0, prefer_minor_division = False, core_slot_choices=None, history_known=True):
     """
     student_id       : string (email prefix)
     Degree           : string (e.g. 'B.Tech.')
@@ -1557,7 +1565,8 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
                     course_code=course_code,
                     course_hist=course_hist,
                     degree = Degree,
-                    department = department
+                    department = department,
+                    history_known = history_known
                 )
 
             if p_status != 'Valid':
