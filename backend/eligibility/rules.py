@@ -462,8 +462,7 @@ def check_restriction(Degree,year,department,course_code, data=data_modified, is
             
         branch_allowed = False
         max_yip = 5 if Degree == 'Dual Degree (B.Tech. + M.Tech.)' else 4
-        current_cal_year    = datetime.now().year
-        academic_year_start = current_cal_year if SEMESTER == 'Autumn' else current_cal_year - 1
+        academic_year_start = ACADEMIC_YEAR_START
         for yip in range(1, max_yip + 1):
             batch_yr = academic_year_start - yip + 1
             if evaluate_rules(Degree, str(batch_yr), department, restrictions) == 'Allowed':
@@ -525,8 +524,127 @@ def check_prereq(course_code,course_hist,degree = None, department=None, data=df
             if _ec in course_hist:
                 return f'Equivalent course already completed: {_ec}.', None, None
 
-    row = pr_rows.iloc[0] if len(pr_rows) > 0 else rows.iloc[0]
+    # Several prerequisite rows can survive scoping: meeting ANY one of them is enough.
+    # Rows that list no course are ignored when another row lists one (a blank row does not
+    # waive the real prerequisite). If none is met, report the first row's result.
+    candidate_rows = [r for _, r in pr_rows.iterrows()] if len(pr_rows) > 0 else [rows.iloc[0]]
+    with_courses = [r for r in candidate_rows if _lists_courses(r['Courses'])]
+    if with_courses:
+        candidate_rows = with_courses
+    first_result = None
+    for row in candidate_rows:
+        result = _check_prereq_row(row, course_code, course_hist)
+        if not result[0].startswith('Prerequisite not met'):
+            return result
+        if first_result is None:
+            first_result = result
+    return first_result
 
+
+def _lists_courses(prereq):
+    """True if a prerequisite-sheet cell names at least one course code."""
+    return not pd.isna(prereq) and bool(re.search(r'[A-Z]{2,3}\s?\d{3,4}', str(prereq).upper()))
+
+
+def _approval_status(approval, extra_status):
+    """Status once the course prerequisites are met: instructor approval, else any unmet remark prerequisite."""
+    if approval == 'Required':
+        return 'Instructor approval required'
+    if approval == 'Conditional':
+        return 'Instructor approval is conditional'
+    return extra_status or 'Valid'
+
+
+_PREREQ_TOKEN = re.compile(r'[A-Z]{2,3}\d{3,4}|AND|OR|\(|\)')
+
+
+def _insert_implicit_operators(tokens):
+    """
+    The prerequisite sheet sometimes omits an operator ('( A OR B C OR D )').
+    Insert the operator that bracket group uses everywhere else; if the group uses no
+    operator or both, insert AND (the strictest reading: taking every course satisfies any reading).
+    """
+    group_ops = defaultdict(set)    # bracket group id -> explicit operators used in it
+    token_group = []                 # group each token belongs to ('(' belongs to the enclosing group)
+    stack, next_id = [0], 1
+    for tok in tokens:
+        if tok == '(':
+            token_group.append(stack[-1])
+            stack.append(next_id)
+            next_id += 1
+        elif tok == ')':
+            if len(stack) > 1:
+                stack.pop()
+            token_group.append(stack[-1])
+        else:
+            token_group.append(stack[-1])
+            if tok in ('AND', 'OR'):
+                group_ops[stack[-1]].add(tok)
+
+    out = []
+    for i, tok in enumerate(tokens):
+        prev = tokens[i - 1] if i else None
+        if prev is not None and prev not in ('AND', 'OR', '(') and tok not in ('AND', 'OR', ')'):
+            ops = group_ops[token_group[i]]
+            out.append(next(iter(ops)) if len(ops) == 1 else 'AND')
+        out.append(tok)
+    return out
+
+
+def _prereq_expression_met(expr, course_hist):
+    """
+    Evaluate a prerequisite expression such as 'PH110 AND PH114 AND ( PH217 OR PH251 )'
+    against the set of completed course codes. AND binds tighter than OR; brackets group.
+    Raises ValueError if the expression is not well formed (e.g. unbalanced brackets).
+    """
+    raw = _PREREQ_TOKEN.findall(expr)
+    # A doubled operator is a typo in the sheet ('DS 604 OR OR CS 709'): read it once
+    raw = [t for i, t in enumerate(raw) if not (t in ('AND', 'OR') and i and raw[i - 1] == t)]
+    tokens = _insert_implicit_operators(raw)
+    pos = 0
+
+    def parse_or():
+        nonlocal pos
+        value = parse_and()
+        while pos < len(tokens) and tokens[pos] == 'OR':
+            pos += 1
+            rhs = parse_and()
+            value = value or rhs
+        return value
+
+    def parse_and():
+        nonlocal pos
+        value = parse_operand()
+        while pos < len(tokens) and tokens[pos] == 'AND':
+            pos += 1
+            rhs = parse_operand()
+            value = value and rhs
+        return value
+
+    def parse_operand():
+        nonlocal pos
+        if pos >= len(tokens):
+            raise ValueError(f"unexpected end of prerequisite expression: {expr!r}")
+        tok = tokens[pos]
+        pos += 1
+        if tok == '(':
+            value = parse_or()
+            if pos >= len(tokens) or tokens[pos] != ')':
+                raise ValueError(f"unbalanced brackets in prerequisite expression: {expr!r}")
+            pos += 1
+            return value
+        if tok in ('AND', 'OR', ')'):
+            raise ValueError(f"unexpected {tok!r} in prerequisite expression: {expr!r}")
+        return tok in course_hist
+
+    result = parse_or()
+    if pos != len(tokens):
+        raise ValueError(f"could not parse prerequisite expression: {expr!r}")
+    return result
+
+
+def _check_prereq_row(row, course_code, course_hist):
+    """Prerequisite status of a single prerequisite-sheet row: (status, remark, minor_prereq)."""
     prereq   = row['Courses']
     approval = row['InstructorConsent']
     type_    = row['Type']
@@ -593,135 +711,31 @@ def check_prereq(course_code,course_hist,degree = None, department=None, data=df
     if isinstance(prereq, str):
         prereq = re.sub(r'\s+(\d)', r'\1', prereq).upper()
 
-    pattern = r'(?:[A-Z]{2,3}\d{3,4})'
-
     # Equivalent courses — inverted logic
     if type_ == 'equivalent':
-        equiv_codes = re.findall(pattern, str(prereq).upper())
+        equiv_codes = re.findall(r'(?:[A-Z]{2,3}\d{3,4})', str(prereq).upper())
         for eq in equiv_codes:
             if eq in course_hist:
                 return f'Equivalent course already completed: {eq}.', remark, minor_prereq
         return extra_status or 'Valid', remark, minor_prereq
-    
-    #Blank cells => Instructor approval required
+
+    # Blank cells => Instructor approval required
     if pd.isna(prereq):
         if extra_status:
             return extra_status, remark, minor_prereq
         return 'Instructor approval required', remark, minor_prereq
-    # if single prereq
-    elif re.match(pattern, prereq) and (len(prereq) in [5, 6, 7]):
-        if prereq in course_hist:
-          if approval == 'Required':
-            return 'Instructor approval required', remark, minor_prereq
-          elif approval == 'Conditional':
-            return 'Instructor approval is conditional', remark, minor_prereq
-          else:
-            return extra_status or 'Valid', remark, minor_prereq
-        else:
-          return f'Prerequisite not met. You need to complete {prereq}. Contact Department Office for more info.', remark, minor_prereq
-    # some boolean expression (i.e. AND , OR)
-    else:
-      pre_course = re.findall(pattern, prereq)
-      pattern_2 = r'(?:[A-Z]{2,3}\d{3,4})|OR|AND|\(|\)'
-      l = re.findall(pattern_2,prereq)
-      #if prereq contain only OR
-      if 'OR' in l and "AND" not in l:
-        for i in pre_course:
-          if i in course_hist:
-            if approval == 'Required':
-                return 'Instructor approval required', remark, minor_prereq
-            elif approval == 'Conditional':
-                return 'Instructor approval is conditional', remark, minor_prereq
-            else:
-                return extra_status or 'Valid', remark, minor_prereq
+
+    try:
+        met = _prereq_expression_met(str(prereq), course_hist)
+    except ValueError:
+        # Malformed expression: only certain to be met if every listed course has been taken
+        listed = _PREREQ_TOKEN.findall(str(prereq))
+        codes = [t for t in listed if t not in ('AND', 'OR', '(', ')')]
+        met = bool(codes) and all(c in course_hist for c in codes)
+    if not met:
         return f'Prerequisite not met. You need to complete {prereq}. Contact Department Office for more info.', remark, minor_prereq
+    return _approval_status(approval, extra_status), remark, minor_prereq
 
-      # if prereq only contain AND
-      elif 'OR' not in l and 'AND' in l:
-        for i in pre_course:
-          if i not in course_hist:
-            return f'Prerequisite not met. You need to complete {prereq}. Contact Department Office for more info.', remark, minor_prereq
-        if approval == 'Required':
-            return 'Instructor approval required', remark, minor_prereq
-        elif approval == 'Conditional':
-            return 'Instructor approval is conditional', remark, minor_prereq
-        else:
-            return extra_status or 'Valid', remark, minor_prereq
-
-      elif "OR" in l and 'AND' in l:
-        open_close_idx = [(x,i) for i, x in enumerate(l) if x == '(' or x == ')']
-        a,b=[],[]
-        p_idx=[]
-        for i in open_close_idx:
-          if i[0]=='(':
-            a.append(i[1])
-          else:
-            b.append(i[1])
-            p_idx.append((a[-1],b[-1]))
-            b.pop(-1)
-            a.pop(-1)
-
-        res_val = None
-        res_ = l[p_idx[-1][1]+1:]
-
-        if len(res_) == 2:
-         if re.match(pattern, res_[-1]) and len(res_[-1]) in [5, 6, 7]:
-            res_val = res_[-1] in course_hist
-
-        list_=[]
-        for i in p_idx:
-          valid=False
-          prereq_i_list = l[i[0]+1:i[1]]
-          prereq_i = ' '.join(prereq_i_list)
-          pre_course_i = re.findall(pattern, prereq_i)
-          pattern_2 = r'(?:[A-Z]{2,3}\d{3,4})|OR|AND|\(|\)'
-          l_i = re.findall(pattern_2,prereq_i)
-
-          if re.match(pattern, prereq_i) and (len(prereq_i) in [5, 6, 7]):
-             if prereq_i in course_hist:
-               valid=True
-          else:
-            if 'OR' in l_i and "AND" not in l_i:
-             for item in pre_course_i:
-               if item in course_hist:
-                  valid=True
-
-            elif 'OR' not in l_i and 'AND' in l_i:
-             for item in pre_course_i:
-               if item not in course_hist:
-                   break
-             else:
-              valid=True
-          list_.append(valid)
-        t=l
-        p_idx_copy = p_idx.copy()
-        shift = 0
-        for i in p_idx_copy:
-            start = i[0] - shift
-            end = i[1] - shift
-            length = end - start
-
-            del t[start:end+1]
-            t.insert(start, list_[0])
-            list_.pop(0)
-
-            shift += length
-        if res_val !=None:
-          t.pop(-1)
-          t.append(res_val)
-        r = t[0]
-        for i in range(1, len(t), 2):
-          r = r and t[i+1] if t[i] == 'AND' else r or t[i+1]
-        if r:
-            if approval == 'Required':
-                return 'Instructor approval required', remark, minor_prereq
-            elif approval == 'Conditional':
-                return 'Instructor approval is conditional', remark, minor_prereq
-            else:
-                return extra_status or 'Valid', remark, minor_prereq
-
-      return f'Prerequisite not met. You need to complete {prereq}.', remark, minor_prereq
-    
 def check_clash(course_code, core_slot_to_courses):
     labels = extract_slot_labels(course_meta.get(course_code, {}).get("slot", ""))
     return clashing_core(labels, core_slot_to_courses)
@@ -1336,18 +1350,16 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
 
     returns          : list of eligible course codes
     """
-    # 1. Fetch course history
-    if student_id in data_dict:
-       course_hist = data_dict[student_id]
-       history_source = "auto"
-    else:
-      if manual_course_history is None:
-        return {
-            "need_manual_history": True
-        }
-      else:
+    # 1. Course history: the caller's list (app.py parses the history sheet properly, or the
+    #    student typed it in) wins; the rough sheet parse above is only a fallback.
+    if manual_course_history is not None:
         course_hist = manual_course_history
         history_source = "manual"
+    elif student_id in data_dict:
+        course_hist = data_dict[student_id]
+        history_source = "auto"
+    else:
+        return {"need_manual_history": True}
     
 
     # Build slot-number → core course name map for this student

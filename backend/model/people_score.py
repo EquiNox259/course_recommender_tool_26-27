@@ -20,7 +20,7 @@ SPRING_COURSES_PATH = os.path.join(DATASET_DIR, "courses_spring_2026-2027.csv")
 STUDENT_DATA_PATHS = [
     os.path.join(DATASET_DIR, "courseTaken.csv"),             # 2024-25
     os.path.join(DATASET_DIR, "courseTaken_2025-26.csv"),     # 2025-26
-    os.path.join(DATASET_DIR, "courseTaken2023_.csv")         # 2023-24
+    os.path.join(DATASET_DIR, "CourseTaken2023_.csv")         # 2023-24
 ]
 OUTPUT_PICKLE_PATH = os.path.join(CURRENT_DIR, "people_score_matrix.pkl")
 def infer_student_department(student_courses):
@@ -97,48 +97,6 @@ INTRO_COURSES = {
     "HS 110", "HS 111", "HS 113", "IE 101", "IE 102", "ME 103", 
     "ME 104", "MM 105", "SOM101"
 }
-
-DEPT_TO_DIC = {
-    "AE": "AE 103",
-    "CE": "CE 103",
-    "CL": "CL 102",
-    "CH": "CH 105",
-    "CH": "CH 111",
-    "CS": "CS 108",
-    "EE": "EE 103",
-    "EN": "EN 110",
-    "ES": "ES 101",
-    "IE": "IE 101",
-    "GP": "GP 101",
-    "MA": "MA 105",
-    "ME": "ME 103",
-    "MM": "MM 105",
-    "PH": "PH 110",
-}
-
-def get_external_popular_courses(student_department, semester, top_k=10):
-    """
-    Returns courses most popular among students OUTSIDE the course's own department.
-    Filters out courses belonging to the requesting student's department.
-    """
-    semester = semester.lower()
-    
-    with open(OUTPUT_PICKLE_PATH, "rb") as f:
-        package = pickle.load(f)
-
-    data = package[semester]
-    external_popularity = data["external_popularity"]
-    recommendations = []
-
-    for course_code, popularity in external_popularity.items():
-        course_department = course_code[:3].strip()
-        # Exclude courses that belong to the student's own department
-        if course_department == student_department:
-            continue
-        recommendations.append((course_code, popularity))
-
-    recommendations.sort(key=lambda x: x[1], reverse=True)
-    return recommendations[:top_k]
 
 def should_keep_course(course_code):
     """
