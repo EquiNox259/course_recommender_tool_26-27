@@ -1,0 +1,8 @@
+backend/dataset/CourseTaken2023_.csv
+backend/dataset/Grades2025Spring.csv
+backend/dataset/Prerequisite_spring_2026-2027.xlsx
+backend/dataset/courses_spring_2026-2027.csv
+backend/departments.py
+backend/model/data/course_index_spring.faiss
+backend/model/data/courses_metadata_spring.csv
+backend/run_tests.py

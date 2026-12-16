@@ -1,0 +1,166 @@
+Course Code,Course Name,Round,Batch Year,Department,Program,Acad Category,Lower CPI,Upper CPI
+DE 109,Introduction to Design,HASMED,2026,"Aerospace Engineering, Chemistry, Civil Engineering, Earth Sciences, Energy Science and Engineering, Engineering Physics, Environmental Science and Engineering, Industrial Engineering and Operations Research, Mechanical Engineering","B.S., B.Tech., Dual Degree (B.Tech. + M.Tech.)","1, 2, 3, 4, 5",0.00,10.00
+ENT101,Introduction to Innovation & Entrepreneurship,HASMED,2026,"Aerospace Engineering, Chemistry, Civil Engineering, Earth Sciences, Energy Science and Engineering, Engineering Physics, Environmental Science and Engineering, Industrial Engineering and Operations Research, Mechanical Engineering","B.S., B.Tech., Dual Degree (B.Tech. + M.Tech.)","1, 2, 3, 4, 5",0.00,10.00
+HS 106,Past and Present,HASMED,2026,"Aerospace Engineering, Chemistry, Civil Engineering, Earth Sciences, Energy Science and Engineering, Engineering Physics, Environmental Science and Engineering, Industrial Engineering and Operations Research, Mechanical Engineering","B.S., B.Tech., Dual Degree (B.Tech. + M.Tech.)","1, 2, 3, 4, 5",0.00,10.00
+HS 110,Introduction to Psychology,HASMED,2026,"Aerospace Engineering, Chemistry, Civil Engineering, Earth Sciences, Energy Science and Engineering, Engineering Physics, Environmental Science and Engineering, Industrial Engineering and Operations Research, Mechanical Engineering","B.S., B.Tech., Dual Degree (B.Tech. + M.Tech.)","1, 2, 3, 4, 5",0.00,10.00
+HS 111,Introduction to Literature,HASMED,2026,"Aerospace Engineering, Chemistry, Civil Engineering, Earth Sciences, Energy Science and Engineering, Engineering Physics, Environmental Science and Engineering, Industrial Engineering and Operations Research, Mechanical Engineering","B.S., B.Tech., Dual Degree (B.Tech. + M.Tech.)","1, 2, 3, 4, 5",0.00,10.00
+HS 112,Introduction to the Arts,HASMED,2026,"Aerospace Engineering, Chemistry, Civil Engineering, Earth Sciences, Energy Science and Engineering, Engineering Physics, Environmental Science and Engineering, Industrial Engineering and Operations Research, Mechanical Engineering","B.S., B.Tech., Dual Degree (B.Tech. + M.Tech.)","1, 2, 3, 4, 5",0.00,10.00
+SOM101,Introduction to Management,HASMED,2026,"Aerospace Engineering, Chemistry, Civil Engineering, Earth Sciences, Energy Science and Engineering, Engineering Physics, Environmental Science and Engineering, Industrial Engineering and Operations Research, Mechanical Engineering","B.S., B.Tech., Dual Degree (B.Tech. + M.Tech.)","1, 2, 3, 4, 5",0.00,10.00
+AE 153,Introduction to Aerospace Engg.,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+AE 153,Introduction to Aerospace Engg.,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+AE 238,Aerospace Structural Mechanics,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+AE 238,Aerospace Structural Mechanics,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+AE 244,Low Speed Aerodynamics,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+AE 244,Low Speed Aerodynamics,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+AE 332,Aircraft Design,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+AE 332,Aircraft Design,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+BB 427,Introduction to Neural Engineering,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+BB 427,Introduction to Neural Engineering,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+BB 610,Biomedical Microsystems,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+BB 610,Biomedical Microsystems,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+BB 625,Motor Control in Health and Disease,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+BB 625,Motor Control in Health and Disease,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+BB 655,Introduction to Biomedical Optics,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+BB 655,Introduction to Biomedical Optics,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+BB 670,Introduction to Biomedical Ultrasound,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+BB 670,Introduction to Biomedical Ultrasound,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+BB 674,Biomedical Image Processing,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+BB 674,Biomedical Image Processing,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 202,Transition Metal Chemistry,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 202,Transition Metal Chemistry,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 216,Thermodynamics and Chemical Kinetics,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 216,Thermodynamics and Chemical Kinetics,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 302,Chemistry of Main Group Elements,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 302,Chemistry of Main Group Elements,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 304,Chemistry of Biomolecules,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 304,Chemistry of Biomolecules,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 306,Group theory and Spectroscopy Techniques,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 306,Group theory and Spectroscopy Techniques,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 404,Physical Organic Chemistry,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 404,Physical Organic Chemistry,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 406,Thermal and Photochemical Reactions,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 406,Thermal and Photochemical Reactions,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 408,Molecular Energetics and Dynamics,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 408,Molecular Energetics and Dynamics,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 438,Chemistry of Main Group Elements,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 438,Chemistry of Main Group Elements,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CH 442,Molecular Spectroscopy,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CH 442,Molecular Spectroscopy,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CS 213,Data Structures and Algorithms,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CS 213,Data Structures and Algorithms,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CS 218,Design and Analysis of Algorithms,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CS 218,Design and Analysis of Algorithms,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CS 224,Computer Networks,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CS 224,Computer Networks,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CS 228,Logic for Computer Science,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CS 228,Logic for Computer Science,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+CS 310,Automata Theory,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+CS 310,Automata Theory,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DH 304,Economics of Health Care,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+DH 304,Economics of Health Care,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DH 602,Machine Learning and Statistical Methods in Healthcare,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DH 602,Machine Learning and Statistical Methods in Healthcare,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+DH 604,R & D Project-I,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DH 604,R & D Project-I,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+DH 606,Applied Healthcare Signal Analytics,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+DH 606,Applied Healthcare Signal Analytics,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DH 608,Bayesian Reasoning for Health Data,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DH 608,Bayesian Reasoning for Health Data,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+DH 610,Human Genetics and Genetic Data Analysis,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DH 610,Human Genetics and Genetic Data Analysis,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+DS 203,Programming for Data Science,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+DS 203,Programming for Data Science,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DS 303,Introduction to Machine Learning,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+DS 303,Introduction to Machine Learning,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+EE 115,Electrical Machines and Drives,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+EE 115,Electrical Machines and Drives,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+EE 207,Electronic Devices & Circuits,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+EE 207,Electronic Devices & Circuits,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+EE 242,Power Electronics and Power Systems,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+EE 242,Power Electronics and Power Systems,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+EE 302,Control Systems,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+EE 302,Control Systems,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+EE 309,Microprocessors,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+EE 309,Microprocessors,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+EN 410,Energy Management,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+EN 410,Energy Management,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+EN 668,Fundamentals of Nuclear Power,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+EN 668,Fundamentals of Nuclear Power,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT601,Intellectual Property for Entrepreneurs,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT601,Intellectual Property for Entrepreneurs,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT602,Technology Venture Creation,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT602,Technology Venture Creation,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT603,Introduction to Entrepreneurship,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT603,Introduction to Entrepreneurship,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT606,Developing a Proof of Concept- Basic,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT606,Developing a Proof of Concept- Basic,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT607,Managing Technological Innovation,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT607,Managing Technological Innovation,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT612,Field Immersion for Researchers and Entrepreneurs,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT612,Field Immersion for Researchers and Entrepreneurs,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT615,Strategy and Leadership for Entrepreneurs,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT615,Strategy and Leadership for Entrepreneurs,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT618,Entrepreneurial Financing and Venture Capital,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT618,Entrepreneurial Financing and Venture Capital,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT620,AI for Business and Entrepreneurs,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT620,AI for Business and Entrepreneurs,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT622,Entrepreneuring by Leveraging University Ecosystems,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT622,Entrepreneuring by Leveraging University Ecosystems,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ENT625,Branding & Digital Marketing for Entrepreneurs,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ENT625,Branding & Digital Marketing for Entrepreneurs,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ES 204,Environmental Chemistry,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ES 204,Environmental Chemistry,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ES 306,Environment Systems Modeling,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+ES 306,Environment Systems Modeling,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ES 458,Environmental Change and Sustainable Development,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+ES 458,Environmental Change and Sustainable Development,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+GNR402,Introduction to Geographic Information Systems,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+GNR402,Introduction to Geographic Information Systems,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+GNR408,Mini Project,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+GNR408,Mini Project,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+HS 474,Postmodernism and Philosophy,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+HS 474,Postmodernism and Philosophy,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+MA 406,General Topology,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+MA 406,General Topology,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+MA5106,Introduction to Fourier Analysis,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+MA5106,Introduction to Fourier Analysis,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+MG 405,Project Management,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+MG 405,Project Management,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+MG 406,Operations Management,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+MG 406,Operations Management,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+MM 218,Process Kinetics and Transport,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+MM 218,Process Kinetics and Transport,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+MM 222,Electrochemistry of Materials and its Applications,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+MM 222,Electrochemistry of Materials and its Applications,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+MM 324,Polymer Science and Engineering,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+MM 324,Polymer Science and Engineering,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+PH 252,Introduction to Quantum Mechanics,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+PH 252,Introduction to Quantum Mechanics,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+PH 352,Introduction to Condensed Matter Physics,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+PH 352,Introduction to Condensed Matter Physics,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 602,Control of Nonlinear Dynamical Systems,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SC 602,Control of Nonlinear Dynamical Systems,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 607,Optimization,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SC 607,Optimization,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 617,Adaptive Control Theory,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 617,Adaptive Control Theory,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SC 645,Intelligent Feedback and Control,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SC 645,Intelligent Feedback and Control,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 646,Distributed Optimization and Machine Learning,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 646,Distributed Optimization and Machine Learning,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SC 650,High Energy Physics and Systems,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 650,High Energy Physics and Systems,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SC 654,Social learning and herding,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SC 654,Social learning and herding,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 660,Data-Driven Control and Optimization,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SC 660,Data-Driven Control and Optimization,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SI 404,Applied Stochastic Processes,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SI 404,Applied Stochastic Processes,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SI 527,Introduction to Derivative Pricing,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SI 527,Introduction to Derivative Pricing,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SOM401,Neuro-Operations Management,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+SOM401,Neuro-Operations Management,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SOM405,Public Speaking and Storytelling for Executives,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00
+SOM405,Public Speaking and Storytelling for Executives,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+TD 630,Public Policy: Theory and Practice,Minor,ALL,,"Integrated M.Sc. (5-Year), B.Tech., B.S.","1, 2, 3, 4, 5",0.00,10.00
+TD 630,Public Policy: Theory and Practice,Minor,ALL,,"Dual Degree (B.Tech. + M.Tech.), B.S.+ M.Sc. Dual Degree, IDDDP","1, 2",0.00,10.00

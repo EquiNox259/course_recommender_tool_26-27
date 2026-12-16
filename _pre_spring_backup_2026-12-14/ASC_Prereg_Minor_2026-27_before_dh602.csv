@@ -1,0 +1,82 @@
+Course Code,Course Name,Prereq_Note
+AE 153,Introduction to Aerospace Engg.,No
+AE 238,Aerospace Structural Mechanics,No
+AE 244,Low Speed Aerodynamics,No
+AE 332,Aircraft Design,No
+BB 427,Introduction to Neural Engineering,No
+BB 610,Biomedical Microsystems,No
+BB 625,Motor Control in Health and Disease,No
+BB 655,Introduction to Biomedical Optics,No
+BB 670,Introduction to Biomedical Ultrasound,No
+BB 674,Biomedical Image Processing,No
+CH 202,Transition Metal Chemistry,No
+CH 216,Thermodynamics and Chemical Kinetics,No
+CH 302,Chemistry of Main Group Elements,No
+CH 304,Chemistry of Biomolecules,No
+CH 306,Group theory and Spectroscopy Techniques,No
+CH 404,Physical Organic Chemistry,No
+CH 406,Thermal and Photochemical Reactions,No
+CH 408,Molecular Energetics and Dynamics,No
+CH 438,Chemistry of Main Group Elements,No
+CH 442,Molecular Spectroscopy,No
+CP 601,Management Accounting,No
+CP 602,Corporate Finance,No
+CS 213,Data Structures and Algorithms,No
+CS 218,Design and Analysis of Algorithms,No
+CS 224,Computer Networks,No
+CS 228,Logic for Computer Science,No
+CS 310,Automata Theory,No
+DH 304,Economics of Health Care,No
+DH 602,Machine Learning and Statistical Methods in Healthcare,No
+DH 604,R & D Project-I,No
+DH 606,Applied Healthcare Signal Analytics,No
+DH 608,Bayesian Reasoning for Health Data,No
+DH 610,Human Genetics and Genetic Data Analysis,No
+DS 203,Programming for Data Science,No
+DS 303,Introduction to Machine Learning,No
+EE 115,Electrical Machines and Drives,No
+EE 207,Electronic Devices & Circuits,No
+EE 242,Power Electronics and Power Systems,No
+EE 302,Control Systems,No
+EE 309,Microprocessors,No
+EN 410,Energy Management,No
+EN 668,Fundamentals of Nuclear Power,No
+ENT 601,Intellectual Property for Entrepreneurs,No
+ENT 602,Technology Venture Creation,No
+ENT 603,Introduction to Entrepreneurship,No
+ENT 606,Developing a Proof of Concept- Basic,No
+ENT 607,Managing Technological Innovation,No
+ENT 612,Field Immersion for Researchers and Entrepreneurs,No
+ENT 615,Strategy and Leadership for Entrepreneurs,No
+ENT 618,Entrepreneurial Financing and Venture Capital,No
+ENT 620,AI for Business and Entrepreneurs,No
+ENT 622,Entrepreneuring by Leveraging University Ecosystems,No
+ENT 625,Branding & Digital Marketing for Entrepreneurs,No
+ES 204,Environmental Chemistry,No
+ES 306,Environment Systems Modeling,No
+ES 458,Environmental Change and Sustainable Development,No
+GNR 402,Introduction to Geographic Information Systems,No
+GNR 408,Mini Project,No
+HS 474,Postmodernism and Philosophy,No
+MA 406,General Topology,No
+MA 5106,Introduction to Fourier Analysis,No
+MG 405,Project Management,No
+MG 406,Operations Management,No
+MM 218,Process Kinetics and Transport,No
+MM 222,Electrochemistry of Materials and its Applications,No
+MM 324,Polymer Science and Engineering,No
+PH 252,Introduction to Quantum Mechanics,No
+PH 352,Introduction to Condensed Matter Physics,No
+SC 602,Control of Nonlinear Dynamical Systems,No
+SC 607,Optimization,No
+SC 617,Adaptive Control Theory,No
+SC 645,Intelligent Feedback and Control,No
+SC 646,Distributed Optimization and Machine Learning,No
+SC 650,High Energy Physics and Systems,No
+SC 654,Social learning and herding,No
+SC 660,Data-Driven Control and Optimization,No
+SI 404,Applied Stochastic Processes,No
+SI 527,Introduction to Derivative Pricing,No
+SOM 401,Neuro-Operations Management,No
+SOM 405,Public Speaking and Storytelling for Executives,No
+TD 630,Public Policy: Theory and Practice,No

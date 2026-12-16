@@ -1,26 +1,58 @@
 import pandas as pd
-import random, time, smtplib, os, ast, traceback
+import random, time, smtplib, os, ast, re
 from email.mime.text import MIMEText
-from flask import Flask, render_template, request, session, redirect, url_for, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 from flask_cors import CORS
 from model.recommender import get_candidate_courses
 from model.llm_service import LLMService
-from eligibility.rules import recommender as eligibility_recommender, get_core_courses_for_bucket, detect_minor_intent, build_minor_candidates, parse_minor_remark
+from eligibility.rules import recommender as eligibility_recommender, get_core_courses_for_bucket, get_ambiguous_core_slot_options, parse_minor_remark
+from departments import canonical_department
 from config import FLASK_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, OTP_EXPIRY_SEC, DEV_BYPASS_OTP, FEEDBACK_PATH, GSHEETS_CREDENTIALS_PATH, GSHEETS_SPREADSHEET_NAME, FRONTEND_ORIGIN
 import gspread
 import traceback
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+import hashlib, hmac
+from datetime import datetime as _datetime, timezone as _timezone
+from functools import wraps
+
 
 _FRONTEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'frontend')
 app = Flask(__name__,
             template_folder=_FRONTEND,
             static_folder=_FRONTEND,
             static_url_path='')
-app.secret_key = FLASK_SECRET
 
-CORS(app, origins=[FRONTEND_ORIGIN], allow_headers=["Content-Type"], methods=["GET", "POST", "OPTIONS"],
+CORS(app, origins=[FRONTEND_ORIGIN], allow_headers=["Authorization", "Content-Type"], methods=["GET", "POST", "OPTIONS"],
      supports_credentials=True)
-app.config['SESSION_COOKIE_SAMESITE'] = 'None'
-app.config['SESSION_COOKIE_SECURE']   = os.environ.get('FLASK_ENV') == 'production'
+
+signer = URLSafeTimedSerializer(FLASK_SECRET)
+
+def _otp_hash(otp: str, student_id: str) -> str:
+    return hmac.new(FLASK_SECRET.encode(), f"{otp}:{student_id}".encode(),
+                    hashlib.sha256).hexdigest()
+
+def _issue_auth_token(student_id: str) -> str:
+    return signer.dumps({"sid": student_id, "typ": "auth"})
+
+def require_auth(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if request.method == "OPTIONS":
+            return jsonify({}), 200
+        header = request.headers.get("Authorization", "")
+        if not header.startswith("Bearer "):
+            return jsonify({"error": "Not authenticated"}), 401
+        try:
+            payload = signer.loads(header[7:], max_age=86400)
+        except SignatureExpired:
+            return jsonify({"error": "Session expired. Please verify again."}), 401
+        except BadSignature:
+            return jsonify({"error": "Invalid token"}), 401
+        if payload.get("typ") != "auth":
+            return jsonify({"error": "Invalid token"}), 401
+        request.student_id = payload["sid"]
+        return f(*args, **kwargs)
+    return wrapper
 
 
 # Load student records once when the server boots to keep lookups fast
@@ -35,13 +67,327 @@ except Exception as e:
     print(f"[WARNING] Failed to pre-load student database: {e}")
     student_db = None
 
+import threading
+
+_local_violations = {}
+_violations_lock = threading.Lock()
+_violations_sheet = None
+
+from config import DATASET_DIR
+import json
+
+def _load_violations_from_sheet():
+    global _violations_sheet
+    if _violations_sheet is None:
+        # Local fallback file for offline/dev testing
+        local_path = os.path.join(DATASET_DIR, "violations_local.json")
+        if os.path.exists(local_path):
+            try:
+                with open(local_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                with _violations_lock:
+                    for sid, val in data.items():
+                        _local_violations[sid.lower()] = {
+                            "count": int(val.get("count", 0)),
+                            "banned": bool(val.get("banned", False))
+                        }
+                print(f"[SUCCESS] Loaded {len(_local_violations)} violation records from local JSON file.")
+            except Exception as e:
+                print(f"[ERROR] Failed to load local violations file: {e}")
+        return
+    try:
+        records = _violations_sheet.get_all_records()
+        with _violations_lock:
+            for r in records:
+                sid = str(r.get("Student ID", "")).strip().lower()
+                if sid:
+                    _local_violations[sid] = {
+                        "count": int(r.get("Violation Count", 0)),
+                        "banned": str(r.get("Banned", "")).strip().lower() == "true"
+                    }
+        print(f"[SUCCESS] Loaded {len(_local_violations)} violation records from Google Sheet.")
+    except Exception as e:
+        print(f"[ERROR] Failed to load violations from Google Sheet: {e}")
+
+def _sync_violation_to_sheet(student_id, count, banned):
+    global _violations_sheet
+    if _violations_sheet is None:
+        # Local fallback file for offline/dev testing
+        local_path = os.path.join(DATASET_DIR, "violations_local.json")
+        try:
+            with _violations_lock:
+                data = {}
+                if os.path.exists(local_path):
+                    with open(local_path, 'r', encoding='utf-8') as f:
+                        content = f.read().strip()
+                        if content:
+                            data = json.loads(content)
+                data[student_id] = {"count": count, "banned": banned}
+                with open(local_path, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, indent=2)
+            print(f"[SUCCESS] Synced violation status for {student_id} to local JSON file.")
+        except Exception as e:
+            print(f"[ERROR] Failed to sync violation for {student_id} to local JSON: {e}")
+        return
+    try:
+        cell = _violations_sheet.find(student_id, in_column=1)
+        if cell:
+            _violations_sheet.update_cell(cell.row, 2, count)
+            _violations_sheet.update_cell(cell.row, 3, "true" if banned else "false")
+        else:
+            _violations_sheet.append_row([student_id, count, "true" if banned else "false"])
+        print(f"[SUCCESS] Synced violation status for {student_id} to Google Sheet.")
+    except Exception as e:
+        print(f"[ERROR] Failed to sync violation for {student_id} to sheet: {e}")
+
+def record_violation(student_id):
+    sid = str(student_id).strip().lower()
+    with _violations_lock:
+        rec = _local_violations.get(sid, {"count": 0, "banned": False})
+        rec["count"] += 1
+        if rec["count"] >= 4:
+            rec["banned"] = True
+        _local_violations[sid] = rec
+        count = rec["count"]
+        banned = rec["banned"]
+    
+    # Sync in a daemon thread so it runs in background without blocking query response
+    threading.Thread(target=_sync_violation_to_sheet, args=(sid, count, banned), daemon=True).start()
+    return count, banned
+
+_local_usage = {}
+_usage_lock = threading.Lock()
+_usage_sheet = None
+
+def _load_usage_from_sheet():
+    global _usage_sheet
+    if _usage_sheet is None:
+        # Local fallback file for offline/dev testing
+        local_path = os.path.join(DATASET_DIR, "usage_local.json")
+        if os.path.exists(local_path):
+            try:
+                with open(local_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                with _usage_lock:
+                    for sid, val in data.items():
+                        _local_usage[sid.lower()] = int(val)
+                print(f"[SUCCESS] Loaded {len(_local_usage)} usage records from local JSON file.")
+            except Exception as e:
+                print(f"[ERROR] Failed to load local usage file: {e}")
+        return
+    try:
+        records = _usage_sheet.get_all_records()
+        with _usage_lock:
+            for r in records:
+                sid = str(r.get("Student ID", "")).strip().lower()
+                if sid:
+                    _local_usage[sid] = int(r.get("Query Count", 0))
+        print(f"[SUCCESS] Loaded {len(_local_usage)} usage records from Google Sheet.")
+    except Exception as e:
+        print(f"[ERROR] Failed to load usage from Google Sheet: {e}")
+
+def _sync_usage_to_sheet(student_id, count):
+    global _usage_sheet
+    if _usage_sheet is None:
+        # Local fallback file for offline/dev testing
+        local_path = os.path.join(DATASET_DIR, "usage_local.json")
+        try:
+            with _usage_lock:
+                data = {}
+                if os.path.exists(local_path):
+                    with open(local_path, 'r', encoding='utf-8') as f:
+                        content = f.read().strip()
+                        if content:
+                            data = json.loads(content)
+                data[student_id] = count
+                with open(local_path, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, indent=2)
+            print(f"[SUCCESS] Synced query count for {student_id} to local JSON file.")
+        except Exception as e:
+            print(f"[ERROR] Failed to sync query count for {student_id} to local JSON: {e}")
+        return
+    try:
+        cell = _usage_sheet.find(student_id, in_column=1)
+        if cell:
+            _usage_sheet.update_cell(cell.row, 2, count)
+        else:
+            _usage_sheet.append_row([student_id, count])
+        print(f"[SUCCESS] Synced query count for {student_id} to Google Sheet.")
+    except Exception as e:
+        print(f"[ERROR] Failed to sync usage for {student_id} to sheet: {e}")
+
+def record_query_use(student_id):
+    sid = str(student_id).strip().lower()
+    with _usage_lock:
+        count = _local_usage.get(sid, 0) + 1
+        _local_usage[sid] = count
+    
+    # Sync in a daemon thread so it runs in background without blocking query response
+    threading.Thread(target=_sync_usage_to_sheet, args=(sid, count), daemon=True).start()
+    return count
+
+# ── First-login onboarding tour ───────────────────────────────────────────────
+# One row per student in the "Onboarding" worksheet records the latest tour version that student
+# has seen (finished or skipped). The tour is offered while the recorded version is below
+# ONBOARDING_TOUR_VERSION; bump the constant to show an updated tour to everybody once more.
+# The state is server-side and keyed by student ID, so it needs no cookies, survives cleared
+# browser storage, follows the student across devices, and is independent of the Usage worksheet.
+ONBOARDING_TOUR_VERSION = 1
+_ONBOARDING_OUTCOMES = ("completed", "skipped")
+_ONBOARDING_REFRESH_SEC = 120      # how often an instance re-reads the sheet (other instances may write)
+_local_onboarding = {}             # student id (lower-case) -> tour version last seen
+_onboarding_lock = threading.Lock()
+_onboarding_refresh_lock = threading.Lock()
+_onboarding_last_refresh = 0.0
+_onboarding_sheet = None
+
+def _onboarding_local_path():
+    return os.path.join(DATASET_DIR, "onboarding_local.json")
+
+def _load_onboarding():
+    """(Re)load tour state into memory. Versions only ever move up, so merging is safe."""
+    global _onboarding_last_refresh
+    loaded = {}
+    if _onboarding_sheet is None:
+        # Local fallback file for offline/dev testing
+        local_path = _onboarding_local_path()
+        if os.path.exists(local_path):
+            try:
+                with open(local_path, 'r', encoding='utf-8') as f:
+                    for sid, val in json.load(f).items():
+                        loaded[str(sid).strip().lower()] = int(val)
+            except Exception as e:
+                print(f"[ERROR] Failed to load local onboarding file: {e}")
+    else:
+        try:
+            for r in _onboarding_sheet.get_all_records():
+                sid = str(r.get("Student ID", "")).strip().lower()
+                if sid:
+                    try:
+                        loaded[sid] = max(loaded.get(sid, 0), int(r.get("Tour Version") or 0))
+                    except (TypeError, ValueError):
+                        pass
+        except Exception as e:
+            print(f"[ERROR] Failed to load onboarding state from Google Sheet: {e}")
+            return
+    with _onboarding_lock:
+        for sid, ver in loaded.items():
+            if ver > _local_onboarding.get(sid, 0):
+                _local_onboarding[sid] = ver
+    _onboarding_last_refresh = time.time()
+    print(f"[SUCCESS] Loaded {len(loaded)} onboarding records.")
+
+def _maybe_refresh_onboarding():
+    """Cheap staleness guard so several server instances converge without a sheet read per login."""
+    if _onboarding_sheet is None or time.time() - _onboarding_last_refresh < _ONBOARDING_REFRESH_SEC:
+        return
+    if _onboarding_refresh_lock.acquire(blocking=False):
+        try:
+            _load_onboarding()
+        finally:
+            _onboarding_refresh_lock.release()
+
+def has_seen_tour(student_id):
+    sid = str(student_id).strip().lower()
+    with _onboarding_lock:
+        if _local_onboarding.get(sid, 0) >= ONBOARDING_TOUR_VERSION:
+            return True
+    _maybe_refresh_onboarding()
+    with _onboarding_lock:
+        return _local_onboarding.get(sid, 0) >= ONBOARDING_TOUR_VERSION
+
+def _sync_onboarding_to_sheet(student_id, version, outcome):
+    if _onboarding_sheet is None:
+        local_path = _onboarding_local_path()
+        try:
+            with _onboarding_lock:
+                data = {}
+                if os.path.exists(local_path):
+                    with open(local_path, 'r', encoding='utf-8') as f:
+                        content = f.read().strip()
+                        if content:
+                            data = json.loads(content)
+                data[student_id] = version
+                with open(local_path, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, indent=2)
+            print(f"[SUCCESS] Saved tour state for {student_id} to local JSON file.")
+        except Exception as e:
+            print(f"[ERROR] Failed to save tour state for {student_id} to local JSON: {e}")
+        return
+    try:
+        stamp = _datetime.now(_timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        cell = next((c for c in _onboarding_sheet.findall(student_id, in_column=1)
+                     if str(c.value).strip().lower() == student_id), None)
+        if cell:
+            _onboarding_sheet.batch_update([{"range": f"B{cell.row}:D{cell.row}",
+                                             "values": [[version, outcome, stamp]]}])
+        else:
+            _onboarding_sheet.append_row([student_id, version, outcome, stamp])
+        print(f"[SUCCESS] Synced tour state for {student_id} to Google Sheet.")
+    except Exception as e:
+        print(f"[ERROR] Failed to sync tour state for {student_id} to sheet: {e}")
+
+def record_tour_seen(student_id, outcome):
+    """Mark the current tour version as seen. Idempotent: repeat calls cause no extra sheet writes."""
+    sid = str(student_id).strip().lower()
+    with _onboarding_lock:
+        if _local_onboarding.get(sid, 0) >= ONBOARDING_TOUR_VERSION:
+            return False
+        _local_onboarding[sid] = ONBOARDING_TOUR_VERSION
+    threading.Thread(target=_sync_onboarding_to_sheet,
+                     args=(sid, ONBOARDING_TOUR_VERSION, outcome), daemon=True).start()
+    return True
+
 try:
     _gc = gspread.service_account(filename=GSHEETS_CREDENTIALS_PATH)
-    _feedback_sheet = _gc.open(GSHEETS_SPREADSHEET_NAME).sheet1
+    _sh = _gc.open(GSHEETS_SPREADSHEET_NAME)
+    _feedback_sheet = _sh.sheet1
     print(f"[SUCCESS] Connected to feedback Google Sheet.")
+    
+    try:
+        _violations_sheet = _sh.worksheet("Violations")
+        print(f"[SUCCESS] Connected to Violations worksheet.")
+    except gspread.exceptions.WorksheetNotFound:
+        _violations_sheet = _sh.add_worksheet(title="Violations", rows="1000", cols="3")
+        _violations_sheet.append_row(["Student ID", "Violation Count", "Banned"])
+        print(f"[SUCCESS] Created Violations worksheet.")
+
+    try:
+        _usage_sheet = _sh.worksheet("Usage")
+        print(f"[SUCCESS] Connected to Usage worksheet.")
+    except gspread.exceptions.WorksheetNotFound:
+        _usage_sheet = _sh.add_worksheet(title="Usage", rows="1000", cols="2")
+        _usage_sheet.append_row(["Student ID", "Query Count"])
+        print(f"[SUCCESS] Created Usage worksheet.")
+
+    try:
+        _onboarding_sheet = _sh.worksheet("Onboarding")
+        print(f"[SUCCESS] Connected to Onboarding worksheet.")
+    except gspread.exceptions.WorksheetNotFound:
+        try:
+            _onboarding_sheet = _sh.add_worksheet(title="Onboarding", rows="2000", cols="4")
+            _onboarding_sheet.append_row(["Student ID", "Tour Version", "Outcome", "Timestamp (UTC)"])
+            print(f"[SUCCESS] Created Onboarding worksheet.")
+        except Exception as e:
+            print(f"[WARNING] Could not create Onboarding worksheet; tour state kept locally: {e}")
+            _onboarding_sheet = None
+    except Exception as e:
+        print(f"[WARNING] Could not open Onboarding worksheet; tour state kept locally: {e}")
+        _onboarding_sheet = None
+
+    _load_violations_from_sheet()
+    _load_usage_from_sheet()
+    _load_onboarding()
 except Exception as e:
-    print(f"[WARNING] Failed to connect to feedback Google Sheet: {e}")
+    print(f"[WARNING] Failed to connect to Google Sheets: {e}")
     _feedback_sheet = None
+    _violations_sheet = None
+    _usage_sheet = None
+    _onboarding_sheet = None
+    _load_violations_from_sheet()
+    _load_usage_from_sheet()
+    _load_onboarding()
+
 
 try:
     _email_df = pd.read_csv(STUDENT_DATA_PATH, dtype=str)
@@ -87,7 +433,6 @@ def fetch_automatic_student_history(student_id):
         
     # Clean up names to get pure base codes (e.g., "MA 105-2024-1-ALL Calculus" -> "MA 105")
     clean_codes = []
-    import re
     for item in course_list:
         if not item:
             continue
@@ -106,9 +451,53 @@ def resolve_student_email(student_id):
     email = student_email_map.get(key)
     if not email:
         raise ValueError(
-            "No valid webmail address found for sending OTP."
+            "No valid webmail address found for sending OTP"
         )
     return email
+
+def _apply_minor_type_override(course_list, minor_type_map):
+    """
+    Overrides the displayed division using the authoritative 'Type' column
+    from ASC_Minor_Courses.csv, collapsing to a single division (no dropdown).
+    If the mandated division isn't offered this semester, the course is
+    DROPPED — different minors may require different divisions (M-tagged
+    vs Elective) for the same course, so showing the wrong one would
+    misrepresent whether it satisfies THIS minor's requirement.
+    """
+    filtered = []
+    for c in course_list:
+        clean_code = c.get("code", "").replace(" ", "").upper()
+        minor_type = minor_type_map.get(clean_code, "")
+        if not minor_type:
+            filtered.append(c)   # not part of the requested minor basket — leave untouched
+            continue
+
+        divisions = c.get("divisions", [])
+        if not divisions:
+            continue  # drop
+
+        # Default to the Minor-tagged division if this course has one;
+        # otherwise fall back to the first non-clashing division.
+        minor_idx = next((i for i, d in enumerate(divisions) if d.get("is_minor")), None)
+        default_idx = minor_idx if minor_idx is not None else next(
+            (i for i, d in enumerate(divisions) if not d.get("clashes_with")), 0
+        )
+
+        c["default_idx"] = default_idx
+        c["slot"]        = divisions[default_idx].get("slot", c.get("slot"))
+        c["instructor"]  = divisions[default_idx].get("instructor", c.get("instructor"))
+        c["has_minor"]   = any(d.get("is_minor") for d in divisions)
+        c["minor_only"]  = divisions[default_idx].get("is_minor", False)
+        c["minor_type"]  = minor_type
+        filtered.append(c)
+        
+    return filtered
+
+def derive_degree(student_id: str) -> str:
+    sid = str(student_id).strip().lower()
+    if len(sid) >= 3 and sid[:2].isdigit():
+        return {'b': 'B.Tech.', 'm': 'M.Tech.', 'd': 'Ph.D.'}.get(sid[2], '')
+    return ''
 
 def send_otp(student_id):
     otp = str(random.randint(100000, 999999))
@@ -130,361 +519,24 @@ def send_otp(student_id):
 def health():
     return "ok", 200
 
-@app.route("/", methods=["GET", "POST"])
+@app.route("/")
 def index():
-    otp_sent     = session.get('otp_sent', False)
-    otp_verified = session.get('otp_verified', False)
-    otp_error    = None
+    if "127.0.0.1:5000" in FRONTEND_ORIGIN or "localhost:5000" in FRONTEND_ORIGIN:
+        return render_template('index.html')
+    return redirect(FRONTEND_ORIGIN, code=302)
 
-    # Clear stale sessions if student ID is missing
-    if otp_verified and not session.get('otp_student_id'):
-        session.clear()
-        otp_verified = False
-        otp_sent = False
-
-    # Establish strict initial baseline defaults
-    w_ps = 0.0
-    w_rrf = 1.0
-    eligible = None
-    rejected = None
-    i_a_r = None
-    t_s_c = None
-    course_history = None
-    need_manual_history = False
-    query_fallback = False
-    is_minor_mode = False
-    minor_branch  = None
-   # core_courses_for_bucket = []
-
-    if request.method == "POST":
-        action = request.form.get("action")
-
-         # ── Step 1: Send OTP ──────────────────────────────────────
-        if action == "send_otp":
-            student_id = request.form.get("student_id", "").strip().lower()
-            try:
-                otp, resolved_email = send_otp(student_id)
-                session['otp_code']       = otp
-                session['otp_email'] = resolved_email
-                session['otp_sent_at']    = time.time()
-                session['otp_student_id'] = student_id
-                session['otp_sent']       = True
-                session['otp_verified']   = False
-                otp_sent = True
-            except Exception as e:
-                flash(f"Could not send OTP: {e}", "send_error")
-                return redirect(url_for('index'))
-            
-         # ── Step 2: Verify OTP ────────────────────────────────────
-        elif action == "verify_otp":
-            entered  = request.form.get("otp_input", "").strip()
-            stored   = session.get('otp_code')
-            sent_at  = session.get('otp_sent_at', 0)
-            otp_sent = True
-            if time.time() - sent_at > OTP_EXPIRY_SEC:
-                otp_error = "OTP has expired. Please request a new one."
-                session['otp_sent'] = False
-                otp_sent = False
-            elif entered != stored:
-                otp_error = "Incorrect OTP. Please try again."
-            else:
-                session['otp_verified'] = True
-                otp_verified = True
-
-         # ── Step 3: Generate recommendations ─────────────────────
-        elif action == "recommend":
-            if not session.get('otp_verified'):
-                return redirect(url_for('index'))
-
-            # --- 1. EXTRACT FROM INPUTS AND SLIDER PARAMENTERS FIRST ---
-            student_id = session.get('otp_student_id')
-            degree = request.form.get("degree")
-            year = request.form.get("year")
-            department = request.form.get("department")
-            interest = request.form.get("interest")
-
-            # Guard against blank Degree/Year/Department
-            if not degree or not year or not department:
-                flash("Please select Degree, Batch Year, and Department before generating recommendations.", "recommend_error")
-                return redirect(url_for('index'))
-
-            # Preserve the student's choices (except for interests) across any future redirect
-            # (e.g. after filling the feedback section) so the form doesn't reset.
-            session['last_query'] = {
-                'degree': degree, 'year': year,
-                'department': department,
-            }
-
-
-            # Capture weight inputs from form fields or fallback to default
-            w_ps_raw = request.form.get('w_ps') or request.args.get('w_ps')
-            w_rrf_raw = request.form.get('w_rrf') or request.args.get('w_rrf')
-            
-
-            w_ps = float(w_ps_raw) if w_ps_raw else 0
-            w_rrf = float(w_rrf_raw) if w_rrf_raw else 1
-
-            print(f"\n[CHECKPOINT 1 - APP.PY] Incoming weights extracted from UI:")
-            print(f" -> w_ps (Peer History Weight): {w_ps} (Type: {type(w_ps)})")
-            print(f" -> w_rrf (Semantic Weight):  {w_rrf} (Type: {type(w_rrf)})")
-            print("\n\n\n")
-
-            # --- 2. AUTOMATED BACKGROUND LOOKUP ---
-            automated_history = fetch_automatic_student_history(student_id) or []
-            print(f"[AUTOMATION] Resolved history for {student_id}: {automated_history}")
-
-            # Minor mode detection
-            minor_candidates = []
-            minor_query_type = "simple"
-
-            try:                    
-                llm = LLMService()
-                _processed = llm.rephrase_and_extract_intent(interest)
-
-                constraints = _processed.get("constraints", {})
-
-                minor_list = constraints.get("minor", [])
-                minor_branch = minor_list[0] if minor_list else None
-
-                is_minor_mode = bool(minor_branch)
-
-                minor_query_type = _processed.get("minor_query_type", "simple")
-
-            except Exception:
-                traceback.print_exc()
-                _processed = None
-                minor_branch = None
-                is_minor_mode = False
-                minor_query_type = "simple"
-            if is_minor_mode:
-                # PREPROCESSING (first API call): classify as simple list vs stacked with constraints
-                try:
-                    minor_query_type = _processed.get("minor_query_type", "simple")
-                except Exception as _mq_err:
-                    _processed = None
-                    minor_query_type = "simple"
-
-                minor_candidates = build_minor_candidates(minor_branch, degree)
-
-                if minor_query_type == "simple":
-                    desired_courses = minor_candidates
-                    w_rrf = 0.0
-                    w_ps  = 0.0
-
-            # Check if the user left the text field blank
-            if not interest:
-                w_rrf = 0.0
-                w_ps  = 1.0
-                query_fallback = True
-
-            if not is_minor_mode or minor_query_type == "stacked":
-                _minor_codes = {c['code'] for c in minor_candidates} if (is_minor_mode and minor_query_type == "stacked") else None
-
-                _pre_query   = _processed 
-                desired_courses = []
-                try:
-                    desired_courses = get_candidate_courses(
-                        query=interest,
-                        student_history=automated_history,
-                        top_k=60,
-                        w_rrf=w_rrf,
-                        w_ps=w_ps,
-                        degree=degree,
-                        year=year,
-                        department=department,
-                        processed_query=_pre_query,
-                        minor_course_codes=_minor_codes
-                    )
-
-                except Exception:
-                    print("===== REAL TRACEBACK =====")
-                    traceback.print_exc()
-                    print("==========================")
-                    raise
-
-
-            # --- Manual history (second phase) ---
-            manual_history_raw = request.form.get("manual_history")
-            manual_course_history = None
-
-            if manual_history_raw:
-                manual_course_history = [
-                    c.strip().upper()
-                    for c in manual_history_raw.split(",")
-                    if c.strip()
-                ]
-
-            # --- 4. ELIGIBILITY GATEWAY & SCORING ---
-            # Now passing the correctly updated slider parameters down to your engine matrix!
-            output = eligibility_recommender(
-                student_id=student_id,
-                Degree=degree,
-                year=year,
-                department=department,
-                desired_courses=desired_courses,
-                manual_course_history=manual_course_history or automated_history,
-                w_rrf=w_rrf,
-                w_ps=w_ps,
-                is_minor_mode=is_minor_mode,
-            )
-
-            # --- 5. COMPILING DATA OUTPUT ARRAYS, ACCOUNT FOR MANUAL HISTORY---
-            if "need_manual_history" in output:
-                need_manual_history = True
-            else:
-                course_history = output.get("course_history", automated_history)
-                eligible = output.get("eligible", [])
-                i_a_r = output.get("i_a_r", [])
-                t_s_c = output.get("t_s_c", [])
-                rejected = output.get("rejected", [])
-
-                # --- 5a. MINOR MODE: annotate every entry with Type + Remark ─
-                if is_minor_mode:
-                    _minor_meta = {c['code']: c for c in minor_candidates}
-                    _hist = course_history or []
-                    for _section in (eligible, i_a_r, t_s_c, rejected):
-                        for _entry in _section:
-                            _m = _minor_meta.get(_entry['code'], {})
-                            _raw = _m.get('minor_remark', '')
-                            _parsed = (parse_minor_remark(_raw, _hist, department)
-                                       if _raw else {})
-                            _entry['minor_type']           = _m.get('minor_type', '')
-                            _entry['minor_remark_note']    = _parsed.get('note', '')
-                            _entry['minor_remark_warning'] = _parsed.get('warning', '')
-                            # Prereq unmet from remark → move to rejected with reason
-                            # (already placed in correct section by eligibility engine; we display the remark reason)
-                            if _parsed.get('prereq_unmet') and _entry in eligible:
-                                _entry['minor_prereq_note'] = _parsed['prereq_unmet']
-
-                            # In minor mode, filter dual-listed courses to the
-                            # single division the student should actually register under.
-                            # Rule (from ASC_Minor_Courses.csv Type column):
-                            #   'elective' in minor_type → non-M (regular) division
-                            #   anything else            → M-tagged division
-                            _mtype = (_entry.get('minor_type') or '').lower()
-                            _want_m_side = 'elective' not in _mtype
-
-                            _divs = _entry.get('divisions', [])
-                            _is_dual_listed = (
-                                any(d.get('is_minor') for d in _divs) and
-                                any(not d.get('is_minor') for d in _divs)
-                            )
-                            if _is_dual_listed:
-                                # 1) Registration-division dropdown
-                                _preferred = [d for d in _divs if d.get('is_minor') == _want_m_side]
-                                if _preferred:
-                                    _entry['divisions']    = _preferred
-                                    _entry['default_idx'] = 0
-                                    _entry['slot']        = _preferred[0]['slot']
-                                    _entry['instructor']  = _preferred[0]['instructor']
-
-                                # 2) Grading Statistics — only filter if an 'M'
-                                # division entry is actually present in the
-                                # historical data; otherwise leave grade_stats untouched
-                                _gstats = _entry.get('grade_stats')
-                                if _gstats:
-                                    _has_m_entry = any(
-                                        e.get('division') == 'M'
-                                        for _yr_entries in _gstats.values()
-                                        for e in _yr_entries
-                                    )
-                                    if _has_m_entry:
-                                        _filtered_gstats = {}
-                                        for _yr, _yr_entries in _gstats.items():
-                                            _kept = [
-                                                e for e in _yr_entries
-                                                if (e.get('division') == 'M') == _want_m_side
-                                            ]
-                                            if _kept:
-                                                _filtered_gstats[_yr] = _kept
-                                        _entry['grade_stats'] = _filtered_gstats or None
-
-            # --- 6. CORE COURSES FOR BUCKET ---
-            '''core_courses_for_bucket = get_core_courses_for_bucket(
-                degree=degree,
-                department=department,
-                batch_year=year
-            )'''
-
-
-    # Auto-detect degree and year from student_id prefix
-    default_degree = ""
-    default_year = ""
-    default_dept = ""
-    
-    otp_student_id = session.get('otp_student_id', '')
-    if otp_student_id:
-        clean_sid = str(otp_student_id).strip().lower()
-        if len(clean_sid) >= 3 and clean_sid[:2].isdigit():
-            default_year = "20" + clean_sid[:2]
-            deg_char = clean_sid[2]
-            if deg_char == 'b':
-                default_degree = "B.Tech."
-            elif deg_char == 'm':
-                default_degree = "M.Tech."
-            elif deg_char == 'p':
-                default_degree = "Ph.D."
-            elif deg_char == 'd':
-                default_degree = "Dual Degree (B.Tech. + M.Tech.)"
-
-    return render_template(
-        "index.html",
-        otp_sent=otp_sent,
-        otp_verified=otp_verified,
-        otp_error=otp_error,
-        otp_email = session.get('otp_email', ''),
-        student_id=session.get('otp_student_id', ''),
-        eligible=eligible,
-        i_a_r = i_a_r,
-        t_s_c = t_s_c,
-        rejected=rejected,
-        course_history=course_history,
-        need_manual_history=need_manual_history,
-        w_rrf=w_rrf,
-        w_ps=w_ps,
-        query_fallback=query_fallback,
-        is_minor_mode=is_minor_mode,
-        form_values={
-            'degree':     request.form.get('degree')     or session.get('last_query', {}).get('degree', ''),
-            'year':       request.form.get('year')       or session.get('last_query', {}).get('year', ''),
-            'department': request.form.get('department') or session.get('last_query', {}).get('department', ''),
-            'interest':   request.form.get('interest', ''),
-        },
-        minor_branch=minor_branch,
-        default_degree=default_degree,
-        default_year=default_year,
-        default_dept=default_dept
-    )
-
-@app.route("/feedback", methods=["POST"])
-def feedback():
-    if not session.get('otp_verified'):
-        return redirect(url_for('index'))
-
-    student_id = session.get('otp_student_id', '')
-    email      = resolve_student_email(student_id) if student_id else ''
-    rating     = request.form.get('rating', '').strip()
-    text       = request.form.get('feedback_text', '').strip()
-    timestamp  = pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')
-
-    try:
-        if _feedback_sheet is None:
-            raise RuntimeError("Feedback sheet connection was not established at startup.")
-        _feedback_sheet.append_row([email, rating, text, timestamp])
-        flash('Thank you for your feedback!', 'feedback_success')
-    except Exception as e:
-        print(f"[FEEDBACK SAVE ERROR] {e}")
-        flash(f'Could not save feedback: {e}', 'feedback_error')
-
-    return redirect(url_for('index'))
-
-@app.route('/documentation')
+@app.route("/documentation")
 def documentation():
-    return render_template('documentation.html')
+    if "127.0.0.1:5000" in FRONTEND_ORIGIN or "localhost:5000" in FRONTEND_ORIGIN:
+        return render_template('documentation.html')
+    return redirect(FRONTEND_ORIGIN, code=302)
 
-@app.route('/about')
+@app.route("/about")
 def about():
-    return render_template('about.html')
+    if "127.0.0.1:5000" in FRONTEND_ORIGIN or "localhost:5000" in FRONTEND_ORIGIN:
+        return render_template('about.html')
+    return redirect(FRONTEND_ORIGIN, code=302)
+
 
 # ── API Routes (used by Vercel frontend) ──────────────────────────────────
 
@@ -494,27 +546,29 @@ def api_send_otp():
         return jsonify({}), 200
     data       = request.get_json() or {}
     student_id = str(data.get("student_id") or "").strip().lower()
+    
+    # Check if student is suspended
+    is_banned = False
+    with _violations_lock:
+        if student_id in _local_violations and _local_violations[student_id].get("banned"):
+            is_banned = True
+    if is_banned:
+        return jsonify({"error": "Access Denied: Your account has been suspended due to repeated policy violations."}), 403
+
     try:
         resolved_email = resolve_student_email(student_id)   # always validate roll number
+        if derive_degree(student_id) != 'B.Tech.':
+           return jsonify({"error": "This tool currently supports Undergraduate students only."}), 403
 
         if DEV_BYPASS_OTP:
             # Skip email entirely — mark session as verified immediately
-            session['otp_student_id'] = student_id
-            session['otp_email']      = resolved_email
-            session['otp_verified']   = True
-            session['otp_sent']       = True
-
+            
             # Return same shape as verify-otp so the frontend can pre-fill fields
             clean_sid      = student_id.strip().lower()
-            default_degree = ""
+            default_degree = derive_degree(student_id)
             default_year   = ""
             if len(clean_sid) >= 3 and clean_sid[:2].isdigit():
                 default_year = "20" + clean_sid[:2]
-                deg_char = clean_sid[2]
-                if   deg_char == 'b': default_degree = "B.Tech."
-                elif deg_char == 'm': default_degree = "M.Tech."
-                elif deg_char == 'p': default_degree = "Ph.D."
-                elif deg_char == 'd': default_degree = "Dual Degree (B.Tech. + M.Tech.)"
 
             return jsonify({
                 "status":         "ok",
@@ -522,124 +576,158 @@ def api_send_otp():
                 "student_id":     student_id,
                 "default_degree": default_degree,
                 "default_year":   default_year,
+                "token": _issue_auth_token(student_id)
             })
 
         otp, _ = send_otp(student_id)
-        session['otp_code']       = otp
-        session['otp_email']      = resolved_email
-        session['otp_sent_at']    = time.time()
-        session['otp_student_id'] = student_id
-        session['otp_sent']       = True
-        session['otp_verified']   = False
-        return jsonify({"status": "ok", "email": resolved_email})
+        otp_token = signer.dumps({
+        "sid": student_id,
+        "email": resolved_email,
+        "oh": _otp_hash(otp, student_id),
+        "typ": "otp",
+        })
+        return jsonify({"status": "ok", "email": resolved_email, "otp_token": otp_token})
 
     except Exception as e:
         return jsonify({"error": str(e)}), 400
+
 
 
 @app.route("/api/verify-otp", methods=["POST", "OPTIONS"])
 def api_verify_otp():
     if request.method == "OPTIONS":
         return jsonify({}), 200
-    data    = request.get_json() or {}
-    entered = str(data.get("otp_input") or "").strip()
-    stored  = session.get('otp_code')
-    sent_at = session.get('otp_sent_at', 0)
 
-    if time.time() - sent_at > OTP_EXPIRY_SEC:
-        session['otp_sent'] = False
+    data      = request.get_json() or {}
+    entered   = str(data.get("otp_input") or "").strip()
+    otp_token = data.get("otp_token") or ""
+
+    try:
+        payload = signer.loads(otp_token, max_age=OTP_EXPIRY_SEC)
+    except SignatureExpired:
         return jsonify({"error": "OTP has expired. Please request a new one."}), 400
-    if entered != stored:
+    except BadSignature:
+        return jsonify({"error": "Invalid request. Please request a new OTP."}), 400
+
+    if payload.get("typ") != "otp" or not hmac.compare_digest(
+            payload.get("oh", ""), _otp_hash(entered, payload["sid"])):
         return jsonify({"error": "Incorrect OTP. Please try again."}), 400
 
-    session['otp_verified'] = True
-    student_id = session.get('otp_student_id', '')
+    student_id = payload["sid"]
+
+    # Check if student is suspended
+    is_banned = False
+    with _violations_lock:
+        if student_id in _local_violations and _local_violations[student_id].get("banned"):
+            is_banned = True
+    if is_banned:
+        return jsonify({"error": "Access Denied: Your account has been suspended due to repeated policy violations."}), 403
 
     # Auto-detect degree and year from student_id prefix so the frontend
     # can pre-fill the form fields without the student having to select them.
-    default_degree = ""
+    default_degree = derive_degree(student_id)
     default_year   = ""
     clean_sid = str(student_id).strip().lower()
     if len(clean_sid) >= 3 and clean_sid[:2].isdigit():
         default_year = "20" + clean_sid[:2]
-        deg_char = clean_sid[2]
-        if   deg_char == 'b': default_degree = "B.Tech."
-        elif deg_char == 'm': default_degree = "M.Tech."
-        elif deg_char == 'p': default_degree = "Ph.D."
-        elif deg_char == 'd': default_degree = "Dual Degree (B.Tech. + M.Tech.)"
 
     return jsonify({
         "status":         "ok",
         "student_id":     student_id,
         "default_degree": default_degree,
         "default_year":   default_year,
+        "token":          _issue_auth_token(student_id),
     })
 
 
+@app.route("/api/core-slot-options", methods=["POST", "OPTIONS"])
+@require_auth
+def api_core_slot_options():
+    data       = request.get_json() or {}
+    student_id = request.student_id
+    degree     = data.get("degree", "")
+    year       = data.get("year", "")
+    department = canonical_department(data.get("department", ""))
+    if not degree or not year or not department:
+        return jsonify({"courses": []})
+    automated_history = fetch_automatic_student_history(student_id) or []
+    courses = get_ambiguous_core_slot_options(degree, department, year, course_hist=automated_history)
+    return jsonify({"courses": courses})
+
+
 @app.route("/api/recommend", methods=["POST", "OPTIONS"])
+@require_auth
 def api_recommend():
-
-    if request.method == "OPTIONS":
-        return jsonify({}), 200
-
-    if not session.get('otp_verified'):
-        return jsonify({"error": "Not authenticated"}), 401
 
     # --- 1. EXTRACT FROM INPUTS AND SLIDER PARAMETERS FIRST ---
     data       = request.get_json() or {}
-    student_id = session.get('otp_student_id')
+    student_id = request.student_id
+    
+    # Check if student is suspended
+    is_banned = False
+    with _violations_lock:
+        if student_id in _local_violations and _local_violations[student_id].get("banned"):
+            is_banned = True
+    if is_banned:
+        return jsonify({"error": "Access Denied: Your account has been suspended due to repeated policy violations.", "is_banned": True}), 403
+
     degree     = data.get("degree", "")
     year       = data.get("year", "")
-    department = data.get("department", "")
+    department = canonical_department(data.get("department", ""))
     interest   = data.get("interest", "")
 
     if not degree or not year or not department:
-        return jsonify({"error": "Please select Degree, Batch Year, and Department."}), 400
+        return jsonify({"error": "Please the select Department."}), 400
 
-    session['last_query'] = {'degree': degree, 'year': year, 'department': department}
-
-    w_ps_raw  = data.get("w_ps")
-    w_rrf_raw = data.get("w_rrf")
-    w_ps  = float(w_ps_raw)  if w_ps_raw  is not None else 0.0
-    w_rrf = float(w_rrf_raw) if w_rrf_raw is not None else 1.0
-
-    print(f"\n[CHECKPOINT 1 - APP.PY] Incoming weights extracted from UI:")
-    print(f" -> w_ps (Peer History Weight): {w_ps}")
-    print(f" -> w_rrf (Semantic Weight):  {w_rrf}")
+    # Log usage count for active student
+    record_query_use(student_id)
 
     # --- 2. AUTOMATED BACKGROUND LOOKUP ---
     automated_history = fetch_automatic_student_history(student_id) or []
     print(f"[AUTOMATION] Resolved history for {student_id}: {automated_history}")
 
-    # --- 3. LLM-FIRST MINOR DETECTION (mirrors current index()) ---
-    minor_candidates = []
-    minor_query_type = "simple"
     query_fallback   = False
-    desired_courses  = []
+    _processed = None
 
     try:
-        llm = LLMService()
-        _processed = llm.rephrase_and_extract_intent(interest)
-
-        constraints = _processed.get("constraints", {})
-        minor_list  = constraints.get("minor", [])
-        minor_branch = minor_list[0] if minor_list else None
-
-        is_minor_mode    = bool(minor_branch)
-        minor_query_type = _processed.get("minor_query_type", "simple")
+        if interest:
+            _llm = LLMService()
+            _processed = _llm.rephrase_and_extract_intent(interest)
     except Exception:
-        traceback.print_exc()
-        _processed       = None
-        minor_branch     = None
-        is_minor_mode    = False
-        minor_query_type = "simple"
+        _processed = None
 
-    if is_minor_mode:
-        minor_candidates = build_minor_candidates(minor_branch, degree)
-        if minor_query_type == "simple":
-            desired_courses = minor_candidates
-            w_rrf = 0.0
-            w_ps  = 0.0
+    # Derive weights dynamically based on parsed intent
+    w_ps = 0.0
+    w_rrf = 1.0
+    if _processed:
+        constraints = _processed.get("constraints", {})
+        easy_grading = constraints.get("easy_grading", False)
+        popular = constraints.get("popular", False)
+        primary_keywords = _processed.get("primary", [])
+        
+        if not primary_keywords:
+            if easy_grading and popular:
+                w_rrf = 0.00
+                w_ps = 0.50
+            elif popular:
+                w_rrf = 0.00
+                w_ps = 1.00
+            elif easy_grading:
+                w_rrf = 0.00
+                w_ps = 0.00
+            else:
+                w_rrf = 0.00
+                w_ps = 1.00
+        else:
+            if easy_grading and popular:
+                w_rrf = 0.60
+                w_ps = 0.20
+            elif popular:
+                w_rrf = 0.70
+                w_ps = 0.30
+            elif easy_grading:
+                w_rrf = 0.70
+                w_ps = 0.00
 
     # Check if the user left the text field blank
     if not interest:
@@ -647,28 +735,42 @@ def api_recommend():
         w_ps  = 1.0
         query_fallback = True
 
-    if not is_minor_mode or minor_query_type == "stacked":
-        _minor_codes = {c['code'] for c in minor_candidates} if (is_minor_mode and minor_query_type == "stacked") else None
-        _pre_query   = _processed          # reuse the single LLM call, as index() does
-        desired_courses = []
-        try:
-            desired_courses = get_candidate_courses(
-                query=interest,
-                student_history=automated_history,
-                top_k=60,
-                w_rrf=w_rrf,
-                w_ps=w_ps,
-                degree=degree,
-                year=year,
-                department=department,
-                processed_query=_pre_query,
-                minor_course_codes=_minor_codes
-            )
-        except Exception:
-            print("===== REAL TRACEBACK =====")
-            traceback.print_exc()
-            print("==========================")
-            return jsonify({"error": "Recommendation engine failed. Check server logs."}), 500
+    desired_courses = []
+    is_valid = True
+    is_minor_query = False
+    minor_type_map = {}
+    try:
+        desired_courses, is_valid, reject_reason, is_minor_query, minor_type_map = get_candidate_courses(
+            query=interest,
+            student_history=automated_history,
+            top_k=60,                
+            w_rrf=w_rrf,
+            w_ps=w_ps,
+            degree=degree,
+            year=year,
+            department=department,
+            processed_query=_processed
+        )
+    except Exception as api_err:
+        print(f"[OFFLINE FALLBACK] Token exhaustion detected. Trace: {api_err}")
+    if is_valid == False:
+        count, banned = record_violation(student_id)
+        return jsonify({
+            "eligible":           [],
+            "i_a_r":              [],
+            "t_s_c":              [],
+            "rejected":           [],
+            "course_history":     [],
+            "w_ps":               0,
+            "w_rrf":              0,
+            "query_fallback":     query_fallback,
+            "need_manual_history": False,
+            "is_valid" : False,
+            "reject_reason": reject_reason,
+            "violation_warning": True if count == 3 else False,
+            "violation_count": count,
+            "is_banned": banned
+        })
 
     # --- Manual history (second phase) ---
     manual_history_raw = data.get("manual_history", "")
@@ -677,6 +779,7 @@ def api_recommend():
         manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
 
     # --- 4. ELIGIBILITY GATEWAY & SCORING ---
+    core_slot_choices = data.get("core_slot_choices") or None
     output = eligibility_recommender(
         student_id=student_id,
         Degree=degree,
@@ -686,7 +789,8 @@ def api_recommend():
         manual_course_history=manual_course_history or automated_history,
         w_rrf=w_rrf,
         w_ps=w_ps,
-        is_minor_mode=is_minor_mode,
+        prefer_minor_division = is_minor_query,
+        core_slot_choices=core_slot_choices
     )
 
     # --- 5. COMPILING DATA OUTPUT ARRAYS ---
@@ -699,71 +803,231 @@ def api_recommend():
     t_s_c    = output.get("t_s_c", [])
     rejected = output.get("rejected", [])
 
-    # --- 5a. MINOR MODE: annotate every entry with Type + Remark ---
-    if is_minor_mode:
-        _minor_meta = {c['code']: c for c in minor_candidates}
-        _hist = course_history or []
-        for _section in (eligible, i_a_r, t_s_c, rejected):
-            for _entry in _section:
-                _m      = _minor_meta.get(_entry['code'], {})
-                _raw    = _m.get('minor_remark', '')
-                _parsed = (parse_minor_remark(_raw, _hist, department) if _raw else {})
-                _entry['minor_type']           = _m.get('minor_type', '')
-                _entry['minor_remark_note']    = _parsed.get('note', '')
-                _entry['minor_remark_warning'] = _parsed.get('warning', '')
-                if _parsed.get('prereq_unmet') and _entry in eligible:
-                    _entry['minor_prereq_note'] = _parsed['prereq_unmet']
-
-                _mtype       = (_entry.get('minor_type') or '').lower()
-                _want_m_side = 'elective' not in _mtype
-                _divs        = _entry.get('divisions', [])
-                _is_dual     = (any(d.get('is_minor') for d in _divs) and
-                                any(not d.get('is_minor') for d in _divs))
-                if _is_dual:
-                    _preferred = [d for d in _divs if d.get('is_minor') == _want_m_side]
-                    if _preferred:
-                        _entry['divisions']   = _preferred
-                        _entry['default_idx'] = 0
-                        _entry['slot']        = _preferred[0]['slot']
-                        _entry['instructor']  = _preferred[0]['instructor']
-                    _gstats = _entry.get('grade_stats')
-                    if _gstats:
-                        _has_m = any(e.get('division') == 'M'
-                                     for _yr_entries in _gstats.values() for e in _yr_entries)
-                        if _has_m:
-                            _fg = {}
-                            for _yr, _ents in _gstats.items():
-                                _kept = [e for e in _ents if (e.get('division') == 'M') == _want_m_side]
-                                if _kept: _fg[_yr] = _kept
-                            _entry['grade_stats'] = _fg or None
+    if is_minor_query:
+        eligible = _apply_minor_type_override(eligible, minor_type_map)
+        i_a_r    = _apply_minor_type_override(i_a_r, minor_type_map)
+        t_s_c    = _apply_minor_type_override(t_s_c, minor_type_map)
+        rejected = _apply_minor_type_override(rejected, minor_type_map)
 
     return jsonify({
-        "eligible":            eligible,
-        "i_a_r":               i_a_r,
-        "t_s_c":               t_s_c,
-        "rejected":            rejected,
-        "course_history":      course_history,
-        "w_ps":                w_ps,
-        "w_rrf":               w_rrf,
-        "query_fallback":      query_fallback,
-        "is_minor_mode":       is_minor_mode,
-        "minor_branch":        minor_branch,
+        "eligible":           eligible,
+        "i_a_r":              i_a_r,
+        "t_s_c":              t_s_c,
+        "rejected":           rejected,
+        "course_history":     course_history,
+        "w_ps":               w_ps,
+        "w_rrf":              w_rrf,
+        "query_fallback":     query_fallback,
         "need_manual_history": False,
+        "is_valid": True,
+        "reject_reason": "",
+        "is_minor_mode": is_minor_query,
+        "minor_type_map": minor_type_map,
+    })
+
+
+@app.route("/api/recheck-clashes", methods=["POST", "OPTIONS"])
+@require_auth
+def api_recheck_clashes():
+    data       = request.get_json() or {}
+    student_id = request.student_id
+    degree     = data.get("degree", "")
+    year       = data.get("year", "")
+    department = canonical_department(data.get("department", ""))
+    courses    = data.get("courses", [])
+    is_minor_mode  = bool(data.get("is_minor_mode", False))
+    minor_type_map = data.get("minor_type_map") or {}
+    core_slot_choices = data.get("core_slot_choices") or None
+
+    if not degree or not year or not department or not courses:
+        return jsonify({"eligible": [], "i_a_r": [], "t_s_c": [], "rejected": [], "is_valid": True})
+
+    automated_history = fetch_automatic_student_history(student_id) or []
+    manual_history_raw = data.get("manual_history", "")
+    manual_course_history = None
+    if manual_history_raw:
+        manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
+
+    desired_courses = [
+        {
+            "code":         c.get("code", ""),
+            "name":         c.get("name", ""),
+            "raw_rrf":      c.get("raw_rrf"),
+            "raw_ps":       c.get("raw_ps"),
+            "norm_rrf":     c.get("norm_rrf"),
+            "norm_ps":      c.get("norm_ps"),
+            "raw_ts":       c.get("final_score", c.get("raw_ts", 0)),
+            "minor_remark": c.get("minor_remark"),
+        }
+        for c in courses if c.get("code")
+    ]
+
+    output = eligibility_recommender(
+        student_id=student_id,
+        Degree=degree,
+        year=year,
+        department=department,
+        desired_courses=desired_courses,
+        manual_course_history=manual_course_history or automated_history,
+        w_rrf=0.0,
+        w_ps=0.0,
+        prefer_minor_division=is_minor_mode,
+        core_slot_choices=core_slot_choices,
+    )
+
+    eligible = output.get("eligible", [])
+    i_a_r    = output.get("i_a_r", [])
+    t_s_c    = output.get("t_s_c", [])
+    rejected = output.get("rejected", [])
+
+    if is_minor_mode and minor_type_map:
+        eligible = _apply_minor_type_override(eligible, minor_type_map)
+        i_a_r    = _apply_minor_type_override(i_a_r, minor_type_map)
+        t_s_c    = _apply_minor_type_override(t_s_c, minor_type_map)
+        rejected = _apply_minor_type_override(rejected, minor_type_map)
+
+    return jsonify({
+        "eligible":       eligible,
+        "i_a_r":          i_a_r,
+        "t_s_c":          t_s_c,
+        "rejected":       rejected,
+        "is_valid":       True,
+        "reject_reason":  "",
+        "is_minor_mode":  is_minor_mode,
+        "minor_type_map": minor_type_map,
+    })
+
+@app.route("/api/favourites-info", methods=["POST", "OPTIONS"])
+@require_auth
+def api_favourites_info():
+    data = request.get_json() or {}
+    student_id = request.student_id
+    degree     = data.get("degree", "")
+    year       = data.get("year", "")
+    department = canonical_department(data.get("department", ""))
+    codes      = data.get("codes", [])
+
+    if not degree or not year or not department:
+        return jsonify({"error": "Profile details (degree, year, department) are required."}), 400
+
+    # Retrieve student history
+    automated_history = fetch_automatic_student_history(student_id) or []
+    manual_history_raw = data.get("manual_history", "")
+    manual_course_history = None
+    if manual_history_raw:
+        manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
+    history = manual_course_history or automated_history
+
+    # Clean and filter codes
+    clean_codes = list({str(c).strip().upper() for c in codes if c})
+    if not clean_codes:
+        return jsonify({
+            "eligible": [],
+            "i_a_r": [],
+            "t_s_c": [],
+            "rejected": []
+        })
+
+    # Prepare desired_courses shape for eligibility_recommender
+    desired_courses = [{"code": code, "raw_rrf": 0.0, "raw_ps": 0.0, "raw_ts": 0.0} for code in clean_codes]
+
+    core_slot_choices = data.get("core_slot_choices") or None
+    try:
+        # Run standard eligibility checks
+        output = eligibility_recommender(
+            student_id=student_id,
+            Degree=degree,
+            year=year,
+            department=department,
+            desired_courses=desired_courses,
+            manual_course_history=history,
+            w_rrf=0.0,
+            w_ps=0.0,
+            prefer_minor_division = False,
+            core_slot_choices=core_slot_choices
+        )
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": f"Eligibility analysis failed: {str(e)}"}), 500
+
+    eligible = output.get("eligible", [])
+    i_a_r    = output.get("i_a_r", [])
+    t_s_c    = output.get("t_s_c", [])
+    rejected = output.get("rejected", [])
+
+    # Group all active/potential courses to evaluate mutual clashes
+    active_courses = eligible + i_a_r + t_s_c
+    
+    # Map slot_num -> list of favorite course codes
+    fav_slot_map = {}
+    for c in active_courses:
+        code = c["code"]
+        for div in c.get("divisions", []):
+            sn = div.get("slot_num")
+            if sn and sn not in ("N/A", "L", "X"):
+                fav_slot_map.setdefault(sn, []).append(code)
+
+    # Re-evaluate clashes for each course considering both core courses and other favorites
+    new_eligible = []
+    new_i_a_r    = []
+    new_t_s_c    = []
+
+    for c in active_courses:
+        code = c["code"]
+        divs_updated = []
+        
+        for div in c.get("divisions", []):
+            sn = div.get("slot_num")
+            core_clashes = div.get("clashes_with", [])
+            fav_clashes = []
+            if sn and sn not in ("N/A", "L", "X"):
+                fav_clashes = [fc for fc in fav_slot_map.get(sn, []) if fc != code]
+            
+            combined_clashes = [f"{cc} (Core)" for cc in core_clashes] + [f"{fc} (Favourite)" for fc in fav_clashes]
+            
+            divs_updated.append({
+                **div,
+                "clashes_with": combined_clashes
+            })
+            
+        # Check if all non-minor divisions clash
+        non_m = [d for d in divs_updated if not d.get('is_minor')] or divs_updated
+        all_clash = all(bool(d.get('clashes_with')) for d in non_m)
+        
+        # Choose a default division (prefer one with fewer/no clashes)
+        default_div = next((d for d in non_m if not d.get('clashes_with')), non_m[0])
+        default_idx = next(i for i, d in enumerate(divs_updated) if d is default_div)
+        
+        # Update the course dictionary details
+        c["divisions"] = divs_updated
+        c["default_idx"] = default_idx
+        c["slot"] = default_div.get("slot", c.get("slot", "N/A"))
+        c["instructor"] = default_div.get("instructor", c.get("instructor", "N/A"))
+        
+        if all_clash:
+            c["clashing_with"] = default_div["clashes_with"]
+            new_t_s_c.append(c)
+        else:
+            # Check if it was in i_a_r originally
+            if code in {x["code"] for x in i_a_r}:
+                new_i_a_r.append(c)
+            else:
+                new_eligible.append(c)
+
+    return jsonify({
+        "eligible": new_eligible,
+        "i_a_r":    new_i_a_r,
+        "t_s_c":    new_t_s_c,
+        "rejected": rejected
     })
 
 @app.route("/api/feedback", methods=["POST", "OPTIONS"])
+@require_auth
 def api_feedback():
-
-    if request.method == "OPTIONS":
-        return jsonify({}), 200
-    
-    if not session.get('otp_verified'):
-        return jsonify({"error": "Not authenticated"}), 401
-
     data       = request.get_json() or {}
-    student_id = session.get('otp_student_id', '')
+    student_id = request.student_id
     email      = resolve_student_email(student_id) if student_id else ''
-    timestamp  = pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')
+    timestamp  = pd.Timestamp.now(tz = 'Asia/Kolkata').strftime('%Y-%m-%d %H:%M:%S')
 
     try:
         if _feedback_sheet is None:
@@ -776,6 +1040,34 @@ def api_feedback():
     
 #import resource
 #print(f"[MEM] Peak RSS at boot: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")
+
+@app.route("/api/sign-out", methods=["POST", "OPTIONS"])
+def api_sign_out():
+    if request.method == "OPTIONS":
+        return jsonify({}), 200
+    return jsonify({"status": "ok"})
+
+@app.route("/api/onboarding/status", methods=["POST", "OPTIONS"])
+@require_auth
+def api_onboarding_status():
+    """Has this student already seen (finished or skipped) the current first-login tour?"""
+    return jsonify({
+        "tour_seen":    has_seen_tour(request.student_id),
+        "tour_version": ONBOARDING_TOUR_VERSION,
+    })
+
+
+@app.route("/api/onboarding/complete", methods=["POST", "OPTIONS"])
+@require_auth
+def api_onboarding_complete():
+    """Record that the student finished or skipped the tour, so it is never offered again."""
+    data    = request.get_json(silent=True) or {}
+    outcome = str(data.get("outcome") or "completed").strip().lower()
+    if outcome not in _ONBOARDING_OUTCOMES:
+        return jsonify({"error": "Invalid outcome"}), 400
+    record_tour_seen(request.student_id, outcome)
+    return jsonify({"status": "ok"})
+
 
 if __name__ == "__main__":
     app.run(debug=True)

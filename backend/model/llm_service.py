@@ -2,14 +2,31 @@ import os
 from google import genai
 from google.genai import types
 import json
+from typing import Optional
 from pydantic import BaseModel, Field
 
 class Constraints(BaseModel):
-    include_departments: list[str] = Field(default_factory=list, description="Departments whose courses should be recommended, e.g., ['EE', 'CS']")    
+    include_departments: list[str] = Field(default_factory=list, description="Departments whose courses should be recommended, e.g., ['EE', 'CS']")
     exclude_departments: list[str] = Field(default_factory=list, description="Departments whose courses should not be recommended, e.g., ['EE', 'CS']")
     exclude_courses: list[str] = Field(default_factory=list, description="Specific course codes that should not be recommended, e.g., ['CS 747']")
-    minor: list[str] = Field(default_factory=list, description="Minor basket(s) the user wants recommendations from")
+    minor: list[str] = Field(default_factory=list, description="Minor basket(s) the user wants recommendations from, e.g., ['CS', 'CMInDS', 'EE']")
     easy_grading: bool = Field(default=False, description="True if the user explicitly asks for easy grading, GPA booster, etc.")
+    popular: bool = Field(default=False, description="True if the user explicitly asks for popular courses using the keywords 'popular' or 'popularity'")
+    common_only: bool = Field(default=False, description="True if the user explicitly asks for courses common to / shared between / in the intersection of multiple specified minors")
+    credits_exact: list[int] = Field(default_factory=list, description="Exact credit values requested, e.g., [6] for '6 credit courses' or [3, 4] for '3 or 4 credits'")
+    credits_min: Optional[int] = Field(default=None, description="Minimum credits requested (inclusive), e.g., 6 for 'at least 6 credits'")
+    credits_max: Optional[int] = Field(default=None, description="Maximum credits requested (inclusive), e.g., 4 for 'at most 4 credits' or 'under 6 credits'")
+    course_levels: list[int] = Field(default_factory=list, description="Requested course level hundreds, e.g., [200, 300] for '200 or 300 level', [600, 700, 800] for 'PG/graduate level', [100, 200, 300, 400] for 'UG only'")
+    include_slots: list[str] = Field(default_factory=list, description="Specific timetable slots requested, e.g., ['5', '6'] or ['X']")
+    exclude_slots: list[str] = Field(default_factory=list, description="Timetable slots to exclude, e.g., ['4', '5'] for 'no 8am / early morning slots', or ['1', '2']")
+    exclude_days: list[str] = Field(default_factory=list, description="Days of week to avoid, using 3-letter codes from ['MON', 'TUE', 'WED', 'THU', 'FRI']")
+    include_days: list[str] = Field(default_factory=list, description="Days on which the user wants the course to have at least one class, 3-letter codes, e.g. ['MON'] for 'courses on Monday'")
+    only_days: list[str] = Field(default_factory=list, description="Days the course's classes must ALL fall on, 3-letter codes, e.g. ['TUE', 'THU'] for 'only Tuesday/Thursday courses'")
+    include_instructors: list[str] = Field(default_factory=list, description="Instructor/professor names the user wants courses taught by, exactly as the user wrote them without titles, e.g. ['Sunthar'] for 'courses by Prof Sunthar'")
+    exclude_instructors: list[str] = Field(default_factory=list, description="Instructor/professor names to avoid, e.g. ['Mani Bhushan'] for 'not taught by Mani Bhushan'")
+    course_types: list[str] = Field(default_factory=list, description="Course types wanted, from ['theory', 'lab', 'project', 'seminar', 'non-credit']; empty if not specified")
+    exclude_course_types: list[str] = Field(default_factory=list, description="Course types to avoid, from ['theory', 'lab', 'project', 'seminar', 'non-credit'], e.g. ['lab'] for 'no labs'")
+    course_type: Optional[str] = Field(default=None, description="Deprecated: use course_types. 'Theory' / 'Lab' / null")
 
 class QueryOptimization(BaseModel):
     is_valid: bool = Field(description="True if query contains genuine academic intent, False otherwise")
@@ -26,17 +43,17 @@ class ValidCourses(BaseModel):
 
 class LLMService:
     def __init__(self):
-        api_key = os.getenv("GEMINI_API_KEY")        
-        if not api_key:
-   
-            api_key = "AIzaSyCVVo74-qZs-1wjsl5ckHMUQpkAbE1izP0"
-            ###api_key = "AQ.Ab8RN6IKdyxwOq-0OWxsN_2GpHavltBqwUTkNe_vlrj9HKcw2w"
-            
-        if not api_key:
-            self.client = None
-        else:
-            # Pass the key explicitly into the Client constructor
+        api_key = os.getenv("GEMINI_API_KEY")
+        if api_key:
+            # Local dev: AI Studio key from .env
             self.client = genai.Client(api_key=api_key)
+        else:
+            # Production: Agent Platform (Vertex) via the runtime service account
+            self.client = genai.Client(
+                vertexai=True,
+                project=os.environ.get("GOOGLE_CLOUD_PROJECT", "project-36fcd4f8-2381-4cd1-9f2"),
+                location=os.environ.get("GOOGLE_CLOUD_LOCATION", "global"),
+            )
 
     def filter_courses(self, original_query: str, search_intent: dict, candidate_courses: list) -> str:
         """
@@ -59,12 +76,13 @@ class LLMService:
             "specified in the original search query. "
             "Select at most 20 of the most relevant courses. "
             "Return a clean JSON object containing an array under the key 'valid_course_codes'."
-            "For ML related queries, unless explicity stated, do not recomend courses that are the application of ML in a very specific highly unrelated field" \
-            "like Geophysics, energy etc. "
+            "For ML related queries, unless explicity stated, do not recomend courses that are the application of ML in a very specific highly unrelated field " \
+            "like Geophysics, energy etc. " \
+            "Prioritize direct semantic matches first. If the number of direct semantic matches is short (e.g., fewer than 6-8 courses), be more lenient and include neighboring fields, broader applications, or related courses to ensure the student receives a sufficient list of options. However, if there are plenty of direct semantic matches already available, remain strict and filter out adjacent or less direct courses to avoid cluttering the list."
         )
         
         response = self.client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.1-flash-lite",
             contents=[
                 f"Candidate Courses:\n{course_string}", 
                 f"Student Original Query: {original_query}",
@@ -78,7 +96,13 @@ class LLMService:
                 seed=42,
                 thinking_config=types.ThinkingConfig(thinking_budget=0)
             )
-        )           
+        )
+
+        um = response.usage_metadata
+        print(f"[TOKENS] prompt={um.prompt_token_count} "
+                  f"cached={getattr(um, 'cached_content_token_count', 0)} "
+                  f"out={um.candidates_token_count}")
+               
         return response.text
     
     def rephrase_and_extract_intent(self, raw_query: str) -> dict:
@@ -108,8 +132,6 @@ class LLMService:
             "- Reject coding questions unrelated to course recommendations.\n"
             "- Reject mathematics.\n"
             "- Reject programming help.\n"
-            "- Reject history.\n"
-            "- Reject politics.\n"
             "- Reject health.\n"
             "- Reject travel.\n"
             "- Reject shopping.\n"
@@ -149,251 +171,64 @@ class LLMService:
 
 
             "Supported constraints:\n"
-            "- include_departments: Departments whose courses should only be recommended"
-            "- exclude_departments: Departments whose courses should not be recommended.\n"
-            "- exclude_courses: Specific course codes that should not be recommended.\n"
-            "- minor: Minor basket(s) the user wants recommendations from.\n"
-            "- easy_grading: Set to true only if the user explicitly asks for easy grading, high CPI, GPA booster, light workload, easy courses, scoring courses, or similar.\n\n"
-              "This includes requests for:"
-            "- easy grading\n"
-            "- generous grading\n"
-            "- high AA percentage\n"
-            "- high AA+AB percentage\n"
-            "- grade-friendly courses\n"
-            "- scoring courses\n"
-            "- easy courses\n"
-            "- GPA/CPI/CG/CGPA boosters\n"
-            "- courses that are easy to get good grades in\n"
-            "- courses with high grades\n"
-            "- courses with lenient grading\n"
-            "Infer this intent semantically even if the exact wording differs.\n"
-            "Otherwise return false.\n"
-           
-            "STEP 6: MINOR QUERY TYPE CLASSIFICATION\n"
-            "If the query mentions a minor program, set minor_query_type to:\n"
-            "- 'simple': the user ONLY wants the course list for that minor — no grading, topic, or difficulty filters.\n"
-            "- 'stacked': the user wants minor courses AND at least one additional constraint "
-            "(e.g. easy grading, no algebra, specific topic, avoid heavy workload, grade preferences).\n"
-            "If no minor is mentioned, set minor_query_type to 'simple'.\n\n"
-            
-            "Department / Course Prefix Reference\n"
-            "(Use these ONLY when filling include_departments or exclude_departments.\n"
-            "These represent course prefixes, NOT minor names.)\n"
-            "\n"
-            "- Aerospace Engineering: AE (aero, aerospace, aerospace engineering)\n"
-            "- Biosciences and Bioengineering: BB (bio, biosciences, bioengineering, bsbe, bb)\n"
-            "- Computer Science and Engineering: CS (cs, cse, computer science, comp sci)\n"
-            "- Chemical Engineering: CL (chemical engineering, chem eng, chemical, cl)\n"
-            "- Chemistry: CH (chemistry, ch)\n"
-            "- Economics: EC (economics, economics department, ec)\n"
-            "- Electrical Engineering: EE (electrical engineering, electrical, ee)\n"
-            "- Industrial Engineering and Operations Research: IE (industrial engineering, operations research, ieor, ie)\n"
-            "- Mathematics: MA (mathematics, math, maths, ma)\n"
-            "- Mechanical Engineering: ME (mechanical engineering, mechanical, mech, me)\n"
-            "- Metallurgical Engineering and Materials Science: MM (metallurgical engineering, materials science, mems, mm)\n"
-            "- Physics: PH (physics, ph)\n"
-            "- Shailesh J. Mehta School of Management: SOM (management, som)\n"
-            "- Desai Sethi School of Entrepreneurship: ENT (entrepreneurship, ent, dsse)\n"
-            "- Centre of Studies in Resources Engineering: GNR (gnr, csre, geoinformatics, resources engineering)\n"
-            "- Statistics: SI (statistics, stats, si)\n"
-            "- Centre for Machine Intelligence and Data Science: DS (only when referring to DS-prefixed courses)\n"
-            "\n"
-            "The values inside include_departments and exclude_departments MUST ONLY be these course prefixes:\n"
-            "AE, BB, CS, CL, CH, EC, EE, IE, MA, ME, MM, PH, SOM, ENT, GNR, SI, DS.\n"
-            "\n"
-            "Never output department names inside include_departments or exclude_departments.\n"
-            "Never output aliases such as CSE or MEMS.\n"
-            "Always output the standardized course prefix.\n"
-            "\n"
-            "Minor Reference\n"
-            "(Use this ONLY when filling constraints.minor.\n"
-            "This represents the requested minor programme, NOT course prefixes.)\n"
-            "\n"
-            "- Aerospace Engineering (aliases: aero, aerospace)\n"
-            "- Biosciences and Bioengineering (aliases: bio, biosciences, bioengineering, bsbe)\n"
-            "- Centre for Machine Intelligence and Data Science (aliases: cminds, machine intelligence, machine intelligence and data science, data science, ds)\n"
-            "- Centre for Systems and Control (aliases: syscon, systems and control)\n"
-            "- Centre of Studies in Resources Engineering (aliases: csre, geoinformatics, gnr, resources engineering)\n"
-            "- Computer Science and Engineering (aliases: cs, cse, computer science, comp sci)\n"
-            "- Desai Sethi School of Entrepreneurship (aliases: entrepreneurship, ent, dsse)\n"
-            "- Electrical Engineering (aliases: electrical engineering, electrical)\n"
-            "- Mathematics (aliases: mathematics, math, maths)\n"
-            "- Mechanical Engineering (aliases: mechanical engineering, mechanical, mech)\n"
-            "- Metallurgical Engineering and Materials Science (aliases: metallurgical engineering, materials science, mems)\n"
-            "- Physics (aliases: physics)\n"
-            "- Shailesh J. Mehta School of Management (aliases: management, som)\n"
-            "- Statistics (aliases: statistics, stats)\n"
-            "- Chemistry (aliases: chemistry)\n"
-            "- Economics (aliases: economics)\n"
-            "- Robotics (aliases: robotics, robot)\n"
-            "- Industrial Engineering and Operations Research (aliases: industrial engineering, operations research, ieor)\n"
-            "\n"
-            "The values inside constraints.minor MUST contain ONLY these standardized minor names.\n"
-            "\n"
-            "Do NOT return abbreviations such as CS, EE, DS, IE, etc. inside constraints.minor.\n"
-            "\n"
-            "Important distinction\n"
-            "\n"
-            "A minor programme is NOT the same as a department course prefix.\n"
-            "\n"
-            "Example:\n"
-            "- 'CMInDS minor courses' → constraints.minor = ['Centre for Machine Intelligence and Data Science']\n"
-            "- 'CS department courses' → include_departments = ['CS']\n"
-            "\n"
-            "Minor programmes may contain courses from many departments.\n"
-            "\n"
-            "Examples:\n"
-            "- Robotics minor contains courses from CS, EE, ME, AE, etc.\n"
-            "- CMInDS minor contains courses from DS, CS, EE, CL, IE, SI, etc.\n"
-            "\n"
-            "Therefore:\n"
-            "- constraints.minor specifies WHICH MINOR PROGRAMME to restrict recommendations to.\n"
-            "- include_departments and exclude_departments specify WHICH COURSE PREFIXES should be included or excluded after selecting the minor courses.\n"
-            "\n"
-            "Never replace a minor with a department prefix.\n"
-            "Never replace a department prefix with a minor.\n"
-            "Both constraints may appear simultaneously and should both be preserved.\n"
-           
-            "Examples:\n"
-            "- 'exclude electrical engineering courses' -> exclude_departments = ['EE']\n"
-            "- 'don't recommend mechanical courses' -> exclude_departments = ['ME']\n"
-            "- 'exclude CS 747 and EE 769' -> exclude_courses = ['CS 747', 'EE 769']\n"
-            "- 'recommend courses from the AI minor' -> minor = ['Artificial Intelligence']\n"
-            "- 'recommend courses from the CS minor' -> minor = ['CS']\n"
-            "- 'I need an easy grading course' -> easy_grading = true\n"
-            "- 'Include courses from EE department' -> include_departments = ['EE']"
-            "- 'I want subjects from Mech department' -> include_departments = ['ME']"
-            "- 'I want easy grading courses' -> easy_grading = true"
-            " - 'I want good grading courses' -> easy_grading = true"
-            "- If the user specifies none of these constraints, return empty lists and false.\n\n"
+            "- include_departments: Department course prefixes/names to restrict to (e.g. ['EE'], ['CS', 'MA']). Only when user asks for courses from a department, NOT a minor.\n"
+            "- exclude_departments: Department course prefixes/names to exclude (e.g. ['EE', 'ME']).\n"
+            "- exclude_courses: Specific course codes to exclude (e.g. ['CS 747', 'EE 769']).\n"
+            "- minor: Minor programme(s) the user asks for (e.g. ['CS'], ['CMInDS'], ['Robotics'], ['EE']). Only when user explicitly mentions 'minor'.\n"
+            "- easy_grading: True ONLY if the user explicitly asks for easy/generous/lenient grading, high AA/AB percentage, GPA/CPI booster, scoring courses, or easy courses. Do NOT infer from 'introductory' or 'beginner'.\n"
+            "- popular: True ONLY if the user explicitly asks for popular / trending / widely taken courses.\n"
+            "- common_only: True ONLY if the user explicitly asks for courses common to / shared between / in the intersection of multiple specified minors.\n"
+            "- credits_exact: Exact credit value(s) requested (e.g. '6 credit courses' -> [6], '3 or 4 credits' -> [3, 4]). Do NOT turn 'half semester' / 'full semester' / 'first half' into a credit filter; that is handled separately.\n"
+            "- credits_min: Minimum credits inclusive (e.g. 'at least 6 credits' -> 6, 'more than 4 credits' -> 5).\n"
+            "- credits_max: Maximum credits inclusive (e.g. 'at most 6 credits' -> 6, 'under 6 credits' / 'less than 6 credits' -> 5).\n"
+            "- course_levels: Course level hundreds if specified (e.g. '200 level' -> [200], '3xx and 4xx' -> [300, 400], 'PG / 600+ level' -> [600, 700, 800], 'UG only' -> [100, 200, 300, 400]). 500-level courses and other courses that are open to both UG and PG are included automatically for 'UG' and 'PG' requests - do NOT add 500 unless the user asks for 500-level.\n"
+            "- include_slots: Specific slots requested (e.g. 'slot 5' -> ['5'], 'slot 8 or 9' -> ['8', '9'], 'slot X' -> ['X']).\n"
+            "- exclude_slots: Specific slots to avoid (e.g. 'not in slot 1' -> ['1'], 'no 8am / no early morning slots' -> ['4', '5', 'XE'], 'no evening / 5pm slots' -> ['12', 'XA', 'XB']).\n"
+            "- exclude_days: Days of week to avoid using ['MON', 'TUE', 'WED', 'THU', 'FRI'] (e.g. 'no Friday classes' -> ['FRI'], 'free on Mondays' -> ['MON']).\n"
+            "- include_days: Days on which the course should have at least one class (e.g. 'courses on Monday' -> ['MON']).\n"
+            "- only_days: Days that ALL of the course's classes must fall on (e.g. 'only Tuesday and Thursday courses' -> ['TUE', 'THU']).\n"
+            "- include_instructors: Names of instructors / professors whose courses the user wants (e.g. 'courses taught by Prof. P Sunthar' -> ['P Sunthar'], 'Sharayu Moharir or Vikram Gadre courses' -> ['Sharayu Moharir', 'Vikram Gadre']). Copy the name as written, drop titles like Prof / Dr / Mr. Only when the user names a person.\n"
+            "- exclude_instructors: Names of instructors to avoid (e.g. 'not taught by Mani Bhushan' -> ['Mani Bhushan'], 'avoid Prof Rao' -> ['Rao']).\n"
+            "- Instructor names are NOT academic topics: never put them in combined, primary, secondary or expanded. 'courses by Prof Sunthar' has an empty topic, so leave those lists EMPTY.\n"
+            "- course_types: Types wanted, from ['theory', 'lab', 'project', 'seminar', 'non-credit'] (e.g. 'lab courses' -> ['lab'], 'theory or seminar courses' -> ['theory', 'seminar']). A theory course that has a lab slot also counts as 'lab'.\n"
+            "- exclude_course_types: Types to avoid (e.g. 'no labs' -> ['lab'], 'no projects or seminars' -> ['project', 'seminar']).\n"
+            "- course_type: deprecated, leave null.\n\n"
 
-            "Return the extracted information using these fields:\n"
-            "1. combined: Every extracted concept, field, and structural modifier and contains the union of the elements in primary and secondary.\n"
-            "2. primary: Core academic subjects and technical concepts only.\n"
-            "3. secondary: Modifiers such as 'advanced', 'introductory', 'fundamentals', 'laboratory', 'project', 'seminar', etc.\n"
-            "4. expanded: Academic context expansion generated using Steps 3 and 4.\n"
-            "5. constraints: The structured constraint object described above.\n\n"
+            "IMPORTANT — Departments vs Minors:\n"
+            "- A minor programme (constraints.minor) is NOT the same as a department prefix (include_departments).\n"
+            "- 'CS minor courses' -> minor = ['CS'], include_departments = []\n"
+            "- 'CMInDS minor courses' -> minor = ['CMInDS'], include_departments = []\n"
+            "- 'EE department courses' -> include_departments = ['EE'], minor = []\n"
+            "- 'EE minor courses from CS department' -> minor = ['EE'], include_departments = ['CS']\n"
+            "- Common course prefixes: AE, BB, CE, CH, CL, CS, DE, DS, EC, EE, EN, ENT, ES, GNR, GP, HS, IE, MA, ME, MG, MM, PH, SC, SI, SOM.\n"
+            "- Never put constraints (credits, slots, days, grading, department names, minor names) into combined, primary, secondary, or expanded. Those lists are for academic topics/subjects ONLY.\n"
+            "- If the query ONLY specifies constraints (e.g. '6 credit CS minor courses' or 'easy grading 3 credit courses') with no academic topic, leave combined, primary, secondary, and expanded EMPTY.\n\n"
+
+            "STEP 6: MINOR QUERY TYPE CLASSIFICATION\n"
+            "If the query mentions a minor program, set minor_query_type to 'stacked' if additional constraints or topics are present, else 'simple'.\n\n"
 
             "CRITICAL REQUIREMENTS:\n"
-            "- If there is no mention of a concept or a career path in the query, leave primary, secondary, combined and expanded empty"
-            "- Every list element must be a complete phrase, never partial words.\n"
-            "- Never split compound concepts into separate tokens.\n"
-            "- Do not duplicate phrases across lists unless appropriate.\n"
+            "- Output ONLY valid JSON matching the schema.\n"
+            "- Never split compound academic concepts into separate tokens.\n"
             "- Do not infer constraints that the user did not explicitly request.\n"
-            "- Output ONLY valid JSON.\n"
-            "- Do not output markdown.\n"
-            "- Do not output explanations.\n\n"
-            "- Only set easy_grading to true if the user explicitly expresses a preference for obtaining higher grades or easier evaluation.\n"
-            "- Do not infer this preference merely because the user asks for beginner courses, introductory courses, or fundamental courses. \n"
-            "- A request for introductory material does not necessarily imply easy grading.\n"
-            "- If the prompt says 'courses from EE minor', include departments should be left empty, but minor should have 'EE'"
-            "- If the prompt says 'courses from EE minor and CS department', include departments should only have 'CS', and minor should have 'EE'"
-            "- Never include good grading, departments or minor in the combined, primary, secondary or expanded lists. These are constraints, not academic concepts.\n"
-            "- If there are no primary keywords, leave combined empty\n\n" 
+            "- If there are no primary keywords, leave combined empty.\n\n"
 
-            "Example Output (Valid Input):\n"
-            "{\n"
-            "  \"is_valid\": true,\n"
-            "  \"reject_reason\": \"\",\n"
-            "  \"combined\": [\"machine learning\", \"computer vision\", \"advanced\"],\n"
-            "  \"primary\": [\"machine learning\", \"computer vision\"],\n"
-            "  \"secondary\": [\"advanced\"],\n"
-            "  \"expanded\": [\n"
-            "    \"optimization\",\n"
-            "    \"probability\",\n"
-            "    \"statistics\",\n"
-            "    \"linear algebra\",\n"
-            "    \"deep learning\",\n"
-            "    \"neural networks\",\n"
-            "    \"pattern recognition\",\n"
-            "    \"image processing\"\n"
-            "  ],\n"
-            "  \"constraints\": {\n"
-            "    \"include departments\":[]"
-            "    \"exclude_departments\": [],\n"
-            "    \"exclude_courses\": [],\n"
-            "    \"minor\": [],\n"
-            "    \"easy_grading\": false\n"
-            "  }\n"
-            "}\n\n"
+            "Example 1 ('advanced machine learning and computer vision'):\n"
+            "{\"is_valid\": true, \"reject_reason\": \"\", \"combined\": [\"machine learning\", \"computer vision\", \"advanced\"], \"primary\": [\"machine learning\", \"computer vision\"], \"secondary\": [\"advanced\"], \"expanded\": [\"optimization\", \"probability\", \"deep learning\", \"image processing\"], \"constraints\": {\"include_departments\": [], \"exclude_departments\": [], \"exclude_courses\": [], \"minor\": [], \"easy_grading\": false, \"popular\": false, \"common_only\": false, \"credits_exact\": [], \"credits_min\": null, \"credits_max\": null, \"course_levels\": [], \"include_slots\": [], \"exclude_slots\": [], \"exclude_days\": [], \"course_type\": null}, \"minor_query_type\": \"simple\"}\n\n"
 
+            "Example 2 ('only 6 credit CS minor courses with good grading and no Friday classes'):\n"
+            "{\"is_valid\": true, \"reject_reason\": \"\", \"combined\": [], \"primary\": [], \"secondary\": [], \"expanded\": [], \"constraints\": {\"include_departments\": [], \"exclude_departments\": [], \"exclude_courses\": [], \"minor\": [\"CS\"], \"easy_grading\": true, \"popular\": false, \"common_only\": false, \"credits_exact\": [6], \"credits_min\": null, \"credits_max\": null, \"course_levels\": [], \"include_slots\": [], \"exclude_slots\": [], \"exclude_days\": [\"FRI\"], \"course_type\": null}, \"minor_query_type\": \"stacked\"}\n\n"
 
-            "Example Output (With Constraints):\n"
-            "{\n"
-            "  \"is_valid\": true,\n"
-            "  \"reject_reason\": \"\",\n"
-            "  \"combined\": [\"machine learning\"],\n"
-            "  \"primary\": [\"machine learning\"],\n"
-            "  \"secondary\": [\"fundamental\", \"basic\"],\n"
-            "  \"expanded\": [\"optimization\", \"probability\", \"statistics\"],\n"
-            "  \"constraints\": {\n"
-            "    \"include_departments\":[\"CS\"]"
-            "    \"exclude_departments\": [\"EE\", \"ME\"],\n"
-            "    \"exclude_courses\": [\"CS 747\"],\n"
-            "    \"minor\": [],\n"
-            "    \"easy_grading\": true\n"
-            "  }\n"
-            "}\n\n"
-           
-            "Example Output (For minor — simple):\n"
-            "{\n"
-            "  \"is_valid\": false,\n"
-            "  \"reject_reason\": \"\",\n"
-            "  \"combined\": [],\n"
-            "  \"primary\": [],\n"
-            "  \"secondary\": [],\n"
-            "  \"expanded\": [],\n"
-            "  \"constraints\": {\n"
-            "    \"include departments\":[]"
-            "    \"exclude_departments\": [],\n"
-            "    \"exclude_courses\": [],\n"
-            "    \"minor\": [\"CS\"],\n"
-            "    \"easy_grading\": false\n"
-            "  },\n"
-            "  \"minor_query_type\": \"simple\"\n"
-            "}\n\n"
+            "Example 3 ('3 or 4 credit machine learning courses from EE excluding EE 769 no 8am slots'):\n"
+            "{\"is_valid\": true, \"reject_reason\": \"\", \"combined\": [\"machine learning\"], \"primary\": [\"machine learning\"], \"secondary\": [], \"expanded\": [\"deep learning\", \"optimization\", \"probability\", \"statistics\"], \"constraints\": {\"include_departments\": [\"EE\"], \"exclude_departments\": [], \"exclude_courses\": [\"EE 769\"], \"minor\": [], \"easy_grading\": false, \"popular\": false, \"common_only\": false, \"credits_exact\": [3, 4], \"credits_min\": null, \"credits_max\": null, \"course_levels\": [], \"include_slots\": [], \"exclude_slots\": [\"4\", \"5\", \"XE\"], \"exclude_days\": [], \"course_type\": null}, \"minor_query_type\": \"simple\"}\n\n"
 
-            "Example Output (For minor — stacked, e.g. 'CS minor courses with good grading and no algebra'):\n"
-            "{\n"
-            "  \"is_valid\": true,\n"
-            "  \"reject_reason\": \"\",\n"
-            "  \"combined\": [\"good grading\", \"no algebra\"],\n"
-            "  \"primary\": [\"good grading\"],\n"
-            "  \"secondary\": [],\n"
-            "  \"expanded\": [],\n"
-            "  \"constraints\": {\n"
-            "    \"include_departments\": [],\n"
-            "    \"exclude_departments\": [],\n"
-            "    \"exclude_courses\": [],\n"
-            "    \"minor\": [\"CS\"],\n"
-            "    \"easy_grading\": true\n"
-            "  },\n"
-            "  \"minor_query_type\": \"stacked\"\n"
-            "}"
-
-
-            "Example Output (Invalid Input):\n"
-            "{\n"
-            "  \"is_valid\": false,\n"
-            "  \"reject_reason\": \"Query appears to be meaningless keyboard gibberish.\",\n"
-            "  \"combined\": [],\n"
-            "  \"primary\": [],\n"
-            "  \"secondary\": [],\n"
-            "  \"expanded\": [],\n"
-            "  \"constraints\": {\n"
-            "    \"include departments\":[]"
-            "    \"exclude_departments\": [],\n"
-            "    \"exclude_courses\": [],\n"
-            "    \"minor\": [],\n"
-            "    \"easy_grading\": false\n"
-            "  }\n"
-            "}"
+            "Example 4 (Invalid - 'tell me a joke'):\n"
+            "{\"is_valid\": false, \"reject_reason\": \"Query is not related to university course selection.\", \"combined\": [], \"primary\": [], \"secondary\": [], \"expanded\": [], \"constraints\": {\"include_departments\": [], \"exclude_departments\": [], \"exclude_courses\": [], \"minor\": [], \"easy_grading\": false, \"popular\": false, \"common_only\": false, \"credits_exact\": [], \"credits_min\": null, \"credits_max\": null, \"course_levels\": [], \"include_slots\": [], \"exclude_slots\": [], \"exclude_days\": [], \"course_type\": null}, \"minor_query_type\": \"simple\"}"
         )
 
-        
         try:
             response = self.client.models.generate_content(
-                model="gemini-2.5-flash",
+                model="gemini-3.1-flash-lite",
                 contents=raw_query,
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
@@ -405,6 +240,11 @@ class LLMService:
                 )
             )
 
+            um = response.usage_metadata
+            print(f"[TOKENS] prompt={um.prompt_token_count} "
+                  f"cached={getattr(um, 'cached_content_token_count', 0)} "
+                  f"out={um.candidates_token_count}")
+
             result = json.loads(response.text.strip())
             
             # Defensive structural fallbacks to ensure keys exist
@@ -415,26 +255,19 @@ class LLMService:
                 if key not in result or not isinstance(result[key], list):
                     result[key] = []
                     
+            default_constraints = Constraints().model_dump()
             if "constraints" not in result or not isinstance(result["constraints"], dict):
-                result["constraints"] = {
-                    "exclude_departments": [],
-                    "exclude_courses": [],
-                    "minor": [],
-                    "easy_grading": False
-                }
+                result["constraints"] = default_constraints
             else:
                 c_dict = result["constraints"]
-                for k in ["exclude_departments", "exclude_courses", "minor"]:
-                    if k not in c_dict or not isinstance(c_dict[k], list):
-                        c_dict[k] = []
-                if "easy_grading" not in c_dict:
-                    c_dict["easy_grading"] = False
+                for k, v in default_constraints.items():
+                    if k not in c_dict or (isinstance(v, list) and not isinstance(c_dict[k], list)):
+                        c_dict[k] = v
 
             if "minor_query_type" not in result or result["minor_query_type"] not in ("simple", "stacked"):
                 result["minor_query_type"] = "simple"
-
             return result
-        
+            
         except Exception as e:
             print(f"[LLM COMBINED PIPELINE ERROR] Fallback due to: {e}")
             clean_raw = [w.strip() for w in raw_query.lower().split() if w.strip()]
@@ -445,11 +278,6 @@ class LLMService:
                 "primary": clean_raw,
                 "secondary": [],
                 "expanded": [],
-                "constraints": {
-                    "exclude_departments": [],
-                    "exclude_courses": [],
-                    "minor": [],
-                    "easy_grading": False
-                },
+                "constraints": Constraints().model_dump(),
                 "minor_query_type": "simple"
             }

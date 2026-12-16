@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Course Recommender — DAV Team · UGAC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@500&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════ NAVBAR ═══ -->
+<nav class="navbar">
+  <div class="nav-left">
+    <a href="/about" class="nav-brand-link">
+      <img id="dav-icon" class="nav-logo" src="./DAV_Logo.svg" alt="DAV">
+      <span class="nav-title"><span class="t-full">Data Analytics and Visualization Team</span><span class="t-short">DAV Team</span></span>
+    </a>
+  </div>
+  <div class="nav-right">
+    <a href="#" id="nav-favs-link" class="nav-docs-link" onclick="event.preventDefault(); showFavouritesModal()"><span class="t-full">Favourites</span><span class="t-short">Favs</span></a>
+    <a href="/documentation" class="nav-docs-link"><span class="t-full">Documentation</span><span class="t-short">Docs</span></a>
+    <a href="/about" class="nav-docs-link">About</a>
+    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Toggle theme">☀️</button>
+    <a href="https://ugac-iitb.github.io/UGAC-IITB/divisions/9" target="_blank" rel="noopener">
+        <img id="ugac-icon" class="nav-ugac" src="./ugac_logo.svg" alt="UGAC">
+    </a>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════ CONTENT ══ -->
+<main class="content">
+
+  <!-- ── Toast container (replaces Flask flash) ── -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <!-- HERO -->
+  <div class="hero">
+    <h1 class="hero-title">Course Recommender</h1>
+    <p class="hero-sub">Enter your profile to get personalised course recommendations</p>
+  </div>
+
+  <!-- ─────────────── ACCOUNT BANNED CARD ─────────────────── -->
+  <div id="section-banned" class="card fade-up" style="display:none">
+    <div class="card-head" style="border-bottom: 2px solid var(--danger-color, #dc3545);">
+      <span class="sec-label" style="color: var(--danger-color, #dc3545);">Access Suspended</span>
+    </div>
+    <div class="divider-dash"></div>
+    <div id="banned-reason" class="entry-reason reason-no" style="margin: 15px 0; font-size: 1.1rem; line-height: 1.6; color: var(--danger-color, #dc3545);">
+      🚫 Your account has been suspended due to repeated policy violations.
+    </div>
+    <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 15px;">
+      If you believe this is a mistake, please contact the DAV Team administrators to appeal your suspension.
+    </p>
+  </div>
+
+  <!-- ─────────────── STEP 1: Send OTP ─────────────────── -->
+  <div id="section-send-otp" class="card fade-up">
+    <div class="card-head">
+      <span class="sec-label">Verify Identity</span>
+    </div>
+    <div class="divider-dash"></div>
+    <div id="send-otp-error" class="entry-reason reason-no" style="display:none;margin:8px 0"></div>
+    <div class="field field-full">
+      <input type="text" id="student_id_otp" placeholder=" " autocomplete="off"
+             pattern="[0-9]{2}[bBdD][0-9]{4}" title="Format: 24b1001">
+      <label for="student_id_otp">Roll Number</label>
+    </div>
+    <button class="btn-primary" id="send-otp-btn" onclick="doSendOtp()">
+      <span class="btn-label">Send OTP &rarr;</span>
+      <span class="btn-loading" hidden>Sending&hellip;</span>
+    </button>
+  </div>
+
+  <!-- ─────────────── STEP 2: Verify OTP ─────────────────── -->
+  <div id="section-verify-otp" class="card fade-up" style="display:none">
+    <div class="card-head">
+      <span class="sec-label">Enter OTP</span>
+    </div>
+    <div class="divider-dash"></div>
+    <p id="otp-sent-msg" style="font-size:13px;color:var(--ts);margin-bottom:16px;"></p>
+    <div id="verify-otp-error" class="entry-reason reason-no" style="display:none;margin:8px 0"></div>
+    <div class="field field-full">
+      <input type="text" id="otp_input" placeholder=" " autocomplete="off"
+             maxlength="6" inputmode="numeric">
+      <label for="otp_input">6-digit OTP</label>
+    </div>
+    <button class="btn-primary" id="verify-otp-btn" onclick="doVerifyOtp()">
+      <span class="btn-label">Verify &rarr;</span>
+      <span class="btn-loading" hidden>Verifying&hellip;</span>
+    </button>
+  </div>
+
+  <!-- ─────────────── STEP 3: Profile Form ─────────────────── -->
+  <div id="section-profile" style="display:none">
+    <div class="profile-section fade-up">
+      <div class="profile-hd">
+        <div class="profile-id" id="profile-id-label">Student Profile: —</div>
+        <button class="sign-out-btn" onclick="doSignOut()">Sign out</button>
+      </div>
+      <div class="profile-rule"></div>
+
+      <div class="form-pair">
+        <div class="field">
+          <select id="degree" required>
+            <option value="">—</option>
+            <option>B.Tech.</option>
+            <option>Dual Degree (B.Tech. + M.Tech.)</option>
+            <option>B.S.</option>
+          </select>
+          <label for="degree">Degree</label>
+        </div>
+        <div class="field">
+          <input id="year" type="text" readonly tabindex="-1"
+                 style="pointer-events:none; background:transparent;">
+          <label for="year">Batch Year</label>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:20px;">
+        <select id="department" required>
+          <option value="">—</option>
+          <option>Aerospace Engineering</option>
+          <option>Biosciences and Bioengineering</option>
+          <option>Chemical Engineering</option>
+          <option>Chemistry</option>
+          <option>Civil Engineering</option>
+          <option>Computer Science and Engineering</option>
+          <option>Earth Sciences</option>
+          <option>Economics</option>
+          <option>Electrical Engineering</option>
+          <option>Energy Science and Engineering</option>
+          <option>Engineering Physics</option>
+          <option>Environmental Science and Engineering</option>
+          <option>Humanities &amp; Social Science</option>
+          <option>Industrial Engineering and Operations Research</option>
+          <option>Mathematics</option>
+          <option>Mechanical Engineering</option>
+          <option>Metallurgical Engineering and Materials Science</option>
+        </select>
+        <label for="department">Department</label>
+      </div>
+
+      <div id="core-slots-section" style="display:none; margin-bottom:20px; padding:12px 14px; border:1px dashed var(--bc); border-radius:8px; background:var(--bg2, transparent);">
+        <div style="font-size:12px; font-weight:600; color:var(--tp); margin-bottom:4px;">
+          Section / Lab Slot (Optional — for accurate clash checks)
+        </div>
+        <div style="font-size:11.5px; color:var(--ts); margin-bottom:10px;">
+          These core courses have multiple section/lab timings. Pick yours if known, or leave as "Not sure" (clashes are then checked against all of a course's possible slots).
+        </div>
+        <div id="core-slots-list" style="display:grid; gap:10px;"></div>
+      </div>
+
+      <div class="field field-full">
+        <textarea id="interest" placeholder=" " rows="3"></textarea>
+        <label for="interest">Research Interests and Skills</label>
+      </div>
+
+      <button class="btn-primary" id="submit-btn" onclick="doRecommend()">
+        <span class="btn-label">Generate Recommendations &rarr;</span>
+        <span class="btn-loading" hidden>Checking eligibility&hellip;</span>
+      </button>
+
+    <div id="helper-tips">
+        <h4 style="margin-top: 0; margin-bottom: 8px;">Search Tips: Combine filters for best results</h4>
+        <p style="margin: 0 0 10px 0;"><strong>Tip:</strong> You can combine multiple filters in one query.</p>
+        <ul style="margin: 0; padding-left: 20px;">
+          <li>Topic + Department → "EE courses on Power Systems"</li>
+          <li>Minor + Topic → "CS minor courses on AI"</li>
+          <li>Topic + Good Grading → "Easy grading Machine Learning courses"</li>
+          <li>Department + Exclusion → "AI courses from CS excluding EE"</li>
+          <li>Popularity + Topic → "Popular courses related to Data Analysis"</li>
+          <li>Everything Together → "Easy grading and popular CS minor courses on Computer Security excluding XY 123"</li>
+        </ul>
+     </div>
+     <div id = "favs-note">
+      <strong>Favourites:</strong> Tap the star on any course card to save it.
+      Recommendations are checked for time-slot clashes against your favourite courses too,
+      not just your core courses. Open <strong>Favourites</strong> in the top bar anytime
+      to review their eligibility and clashes.
+    </div>
+    </div>
+
+    </div><!-- /section-profile -->
+
+  <!-- ─────────────── MANUAL HISTORY CARD ──────────────── -->
+  <div id="section-manual-history" class="card fade-up" style="display:none">
+    <div class="manual-alert">
+      <div class="manual-alert-inner">
+        <span class="manual-warn-icon">⚠</span>
+        <div>
+          <div class="sec-label">Student ID Not Found</div>
+          <p class="manual-alert-text">Enter your completed course codes below, separated by commas.</p>
+        </div>
+      </div>
+    </div>
+    <div class="field field-full" style="margin-top:20px">
+      <textarea id="manual_history" placeholder=" " rows="3"></textarea>
+      <label for="manual_history">Completed Course Codes</label>
+    </div>
+    <div class="chip-example">
+      <span class="chip-ex-label">Example format:</span>
+      <span class="chip chip-primary">MA105</span>
+      <span class="chip chip-primary">CS101</span>
+      <span class="chip chip-primary">PH107</span>
+    </div>
+    <button class="btn-primary" style="margin-top:18px" onclick="doRecommendWithManualHistory()">Continue &rarr;</button>
+  </div>
+
+  <!-- ─────────────── FALLBACK ALERT ─────────────────── -->
+  <div id="fallback-alert" class="fallback-alert" style="display:none">
+    <p class="fallback-alert__body">
+      &#9432;&nbsp;Since no specific interest keywords were entered, we automatically shifted your
+      strategy to <strong>100% Safer Route</strong> to give you the most accurate trending courses
+    </p>
+  </div>
+
+  <!-- ─────────────── RESULTS GRID ──────────────── -->
+  <div id="section-results" style="display:none">
+
+    <div class="tabs-container fade-up" id="tabs-container"></div>
+
+    <div class="results-grid fade-up-d1" id="results-grid"></div>
+
+    <!-- Feedback -->
+    <div class="feedback-section fade-up" id="feedback-section" style="display:none">
+      <header class="feedback-header"><h2>Share Your Experience</h2></header>
+      <div class="divider-dash"></div>
+      <div class="star-rating-wrap">
+        <p class="star-label">Rate your experience</p>
+        <div class="star-row" id="star-row">
+          <span class="star" data-value="1">&#9733;</span>
+          <span class="star" data-value="2">&#9733;</span>
+          <span class="star" data-value="3">&#9733;</span>
+          <span class="star" data-value="4">&#9733;</span>
+          <span class="star" data-value="5">&#9733;</span>
+        </div>
+        <input type="hidden" id="rating-input" value="">
+      </div>
+      <div class="field field-full" style="margin-top:16px">
+        <textarea id="feedback_text" placeholder=" "></textarea>
+        <label for="feedback_text">Describe your experience</label>
+      </div>
+      <button class="btn-primary" id="feedback-submit" disabled onclick="doFeedback()">
+        <span class="btn-label">Submit Feedback &rarr;</span>
+        <span class="btn-loading" hidden>Submitting&hellip;</span>
+      </button>
+    </div>
+
+  </div><!-- /section-results -->
+
+</main><!-- /content -->
+
+<!-- Favourites Modal -->
+<div id="favs-modal" class="modal-overlay" style="display:none;" onclick="closeFavouritesModal()">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Favourite Courses</h2>
+      <button class="modal-close-btn" onclick="closeFavouritesModal()">&times;</button>
+    </div>
+    <div id="favs-tabs-container" class="tabs-container" style="display:none; margin-bottom: 0;"></div>
+    <div id="favs-list-container">
+      <!-- Favourites will be loaded dynamically here -->
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<footer style="text-align:center;padding:24px;font-family:var(--font-body);font-size:14px;color:var(--tp);border-top:1px solid var(--bc)">
+  Made with ♥️ by
+  <br>
+  &copy; 2026 DAV Team &nbsp;|&nbsp; UGAC, IIT Bombay
+  <br>
+  <span style="font-size:14px;color:var(--tp);opacity:0.65;">
+    All course-related information is sourced from the
+    <a href="https://asc.iitb.ac.in" target="_blank" style="color:inherit;text-decoration:underline;text-underline-offset:2px;">
+      Internal ASC Portal
+    </a>
+  </span>
+</footer>
+
+<!-- ═══════════════════════════════════════════════ SCRIPTS ══ -->
+<script>
+
+/* ── CONFIG ─────────────────────────────────────────────────────
+   Defaults to local backend if opened locally or via localhost,
+   otherwise points to production cloud server.
+──────────────────────────────────────────────────────────────── */
+const getApiBase = () => {
+  const stored = localStorage.getItem('API_BASE');
+  if (stored) return stored;
+  
+  const loc = window.location;
+  if (loc.hostname === 'localhost' || loc.hostname === '127.0.0.1' || loc.protocol === 'file:') {
+    return 'http://127.0.0.1:5000';
+  }
+  return 'https://course-recommender-tool-26-27-829419250007.asia-south1.run.app';
+};
+const API_BASE = getApiBase();
+const AUTH_LIFETIME_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+/* ── Pending recommend args (for manual-history retry) ───────── */
+let _pendingRecommendArgs = null;
+function getFavouritesKey() {
+  const sid = sessionStorage.getItem('dav_sid') || '';
+  return sid ? `fav_courses_${sid}` : 'fav_courses';
+}
+
+function getFavouritesList() {
+  try {
+    return JSON.parse(localStorage.getItem(getFavouritesKey()) || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveFavouritesList(list) {
+  try {
+    localStorage.setItem(getFavouritesKey(), JSON.stringify(list));
+  } catch (e) {
+    console.error('Failed to save favourites:', e);
+  }
+}
+
+/* ── api() helper ───────────────────────────────────────────────
+   Attaches Bearer token from sessionStorage
+──────────────────────────────────────────────────────────────── */
+let _otpToken  = null;
+let _authToken = sessionStorage.getItem('dav_token') || null;
+
+async function api(path, body) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (_authToken) headers['Authorization'] = 'Bearer ' + _authToken;
+  const res = await fetch(API_BASE + path, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (res.status === 401) {
+    _authToken = null;
+    sessionStorage.removeItem('dav_token');
+    showOnly('section-send-otp');
+    throw new Error(data.error || 'Please verify again');
+  }
+  if (res.status === 403) {
+    const reasonEl = document.getElementById('banned-reason');
+    if (reasonEl) {
+      reasonEl.textContent = data.error || '🚫 Your account has been suspended due to repeated policy violations.';
+    }
+    showOnly('section-banned');
+    throw new Error(data.error || 'Account suspended');
+  }
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+/* ── Toast ──────────────────────────────────────────────────── */
+function showToast(msg, type='success') {
+  const stack = document.getElementById('toast-stack');
+  const t = document.createElement('div');
+  t.className = 'toast ' + (type === 'success' ? 'toast-success' : 'toast-error');
+  t.textContent = msg;
+  stack.appendChild(t);
+  setTimeout(() => { t.classList.add('toast-hide'); setTimeout(() => t.remove(), 400); }, 4000);
+}
+
+/* ── Section visibility ─────────────────────────────────────── */
+function showOnly(id) {
+  ['section-send-otp','section-verify-otp','section-profile','section-manual-history','section-results','section-banned']
+    .forEach(s => {
+      const el = document.getElementById(s);
+      if (el) el.style.display = (s === id) ? '' : 'none';
+    });
+}
+
+function setLoading(btn, loading) {
+  const lbl  = btn.querySelector('.btn-label');
+  const spin = btn.querySelector('.btn-loading');
+  if (lbl)  lbl.hidden  = loading;
+  if (spin) spin.hidden = !loading;
+  btn.disabled = loading;
+}
+
+/* ── STEP 1: Send OTP ───────────────────────────────────────── */
+async function doSendOtp() {
+  const studentId = document.getElementById('student_id_otp').value.trim().toLowerCase();
+  const errEl = document.getElementById('send-otp-error');
+  errEl.style.display = 'none';
+  const btn = document.getElementById('send-otp-btn');
+  setLoading(btn, true);
+  
+
+try {
+    const data = await api('/api/send-otp', { student_id: studentId });
+    if (data.bypassed) {
+      setLoading(btn, false);
+      _authToken = data.token;
+      sessionStorage.setItem('dav_token', _authToken);
+      sessionStorage.setItem('dav_sid', data.student_id);
+      sessionStorage.setItem('dav_token_ts', Date.now().toString());
+        // Dev bypass — treat exactly like a successful OTP verification
+        if (data.default_degree) {
+            const sel = document.getElementById('degree');
+            for (let opt of sel.options) {
+                if (opt.value === data.default_degree) { sel.value = data.default_degree; break; }
+            }
+            sel.classList.toggle('has-value', !!sel.value);
+        }
+        if (data.default_year) {
+          const yr = document.getElementById('year');
+          yr.value = data.default_year;
+          yr.classList.add('has-value');
+        }
+        document.getElementById('profile-id-label').textContent = 'Student Profile: ' + data.student_id;
+        showOnly('section-profile');
+    } else {
+        _otpToken = data.otp_token;
+        document.getElementById('otp-sent-msg').innerHTML =
+          `An OTP has been sent to <strong>${data.email}</strong>. Valid for 10 minutes.`;
+        showOnly('section-verify-otp');
+    }
+  } catch(e) {
+    errEl.textContent = '⚠ ' + e.message;
+    errEl.style.display = '';
+    setLoading(btn, false);
+  }
+}
+
+/* ── STEP 2: Verify OTP ─────────────────────────────────────── */
+async function doVerifyOtp() {
+  const otpInput = document.getElementById('otp_input').value.trim();
+  const errEl = document.getElementById('verify-otp-error');
+  errEl.style.display = 'none';
+  const btn = document.getElementById('verify-otp-btn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/verify-otp', { otp_input: otpInput, otp_token: _otpToken });
+    _authToken = data.token;
+    sessionStorage.setItem('dav_token', _authToken);
+    sessionStorage.setItem('dav_sid', data.student_id);
+    sessionStorage.setItem('dav_token_ts', Date.now().toString());
+    // Pre-fill degree/year from student_id
+    if (data.default_degree) {
+      const sel = document.getElementById('degree');
+      for (let opt of sel.options) { if (opt.value === data.default_degree) { sel.value = data.default_degree; break; } }
+      sel.classList.toggle('has-value', !!sel.value);
+    }
+    if (data.default_year) {
+      const yr = document.getElementById('year');
+      yr.value = data.default_year;
+      yr.classList.add('has-value');
+    }
+    document.getElementById('profile-id-label').textContent = 'Student Profile: ' + data.student_id;
+    showOnly('section-profile');
+  } catch(e) {
+    errEl.textContent = '⚠ ' + e.message;
+    errEl.style.display = '';
+    setLoading(btn, false);
+  }
+}
+
+
+/* ── Ambiguous core section / lab slot picker ─────────────────── */
+let _currentAmbiguousCourses = [];
+let _lastRecommendResponse = null;
+
+async function recheckClashesOnSlotChange() {
+  const secResults = document.getElementById('section-results');
+  if (!_lastRecommendResponse || !secResults || secResults.style.display === 'none') return;
+
+  const degree     = document.getElementById('degree').value;
+  const year       = document.getElementById('year').value;
+  const department = document.getElementById('department').value;
+  if (!degree || !year || !department) return;
+
+  const allCourses = [
+    ...(_lastRecommendResponse.eligible || []),
+    ...(_lastRecommendResponse.i_a_r || []),
+    ...(_lastRecommendResponse.t_s_c || []),
+    ...(_lastRecommendResponse.rejected || []),
+  ];
+  if (!allCourses.length) return;
+
+  // Remember active tab so user stays on the same tab if it still has items
+  const activeBtn = document.querySelector('#tabs-container .tab-btn.active');
+  const activeKey = activeBtn ? activeBtn.id.replace('tab-btn-', '') : null;
+
+  try {
+    const manualHistory = (_pendingRecommendArgs && _pendingRecommendArgs.manual_history) || '';
+    const updated = await api('/api/recheck-clashes', {
+      degree,
+      year,
+      department,
+      manual_history: manualHistory,
+      courses: allCourses,
+      is_minor_mode: !!_lastRecommendResponse.is_minor_mode,
+      minor_type_map: _lastRecommendResponse.minor_type_map || {},
+      core_slot_choices: getSelectedCoreSlots(),
+    });
+    updated.query_fallback = _lastRecommendResponse.query_fallback;
+    renderResults(updated);
+    if (activeKey && document.getElementById('tab-btn-' + activeKey)) {
+      switchTab(activeKey);
+    }
+  } catch (e) {
+    console.error('Clash recheck failed:', e);
+  }
+}
+
+function getCoreSlotsStorageKey() {
+  const sid = sessionStorage.getItem('dav_sid') || '';
+  return sid ? `core_slots_${sid}` : 'core_slots';
+}
+
+function getSavedCoreSlots() {
+  try { return JSON.parse(localStorage.getItem(getCoreSlotsStorageKey()) || '{}') || {}; }
+  catch (e) { return {}; }
+}
+
+function saveCoreSlotChoice(codeKey, slotsArr) {
+  const saved = getSavedCoreSlots();
+  saved[codeKey] = slotsArr;
+  localStorage.setItem(getCoreSlotsStorageKey(), JSON.stringify(saved));
+}
+
+function getSelectedCoreSlots() {
+  const choices = {};
+  document.querySelectorAll('#core-slots-list select[data-code-key]').forEach(sel => {
+    const ck = sel.dataset.codeKey;
+    const raw = sel.value;
+    if (!raw) {
+      choices[ck] = [];
+    } else {
+      try { choices[ck] = JSON.parse(raw); } catch (e) { choices[ck] = []; }
+    }
+  });
+  return choices;
+}
+
+async function loadCoreSlotOptions() {
+  const sec = document.getElementById('core-slots-section');
+  const list = document.getElementById('core-slots-list');
+  const degree     = document.getElementById('degree').value;
+  const year       = document.getElementById('year').value;
+  const department = document.getElementById('department').value;
+
+  if (!_authToken || !degree || !year || !department) {
+    sec.style.display = 'none';
+    list.innerHTML = '';
+    _currentAmbiguousCourses = [];
+    return;
+  }
+
+  try {
+    const data = await api('/api/core-slot-options', { degree, year, department });
+    const courses = data.courses || [];
+    _currentAmbiguousCourses = courses;
+    if (!courses.length) {
+      sec.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+
+    const saved = getSavedCoreSlots();
+    list.innerHTML = '';
+    courses.forEach(c => {
+      const wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.flexDirection = 'column';
+      wrap.style.gap = '4px';
+
+      const lbl = document.createElement('label');
+      lbl.style.fontSize = '12px';
+      lbl.style.fontWeight = '500';
+      lbl.style.color = 'var(--tp)';
+      lbl.textContent = `${c.code} — ${c.name}`;
+
+      const sel = document.createElement('select');
+      sel.dataset.codeKey = c.code_key;
+      sel.style.padding = '7px 10px';
+      sel.style.borderRadius = '6px';
+      sel.style.border = '1px solid var(--bc)';
+      sel.style.background = 'var(--pc, transparent)';
+      sel.style.color = 'var(--tp)';
+      sel.style.fontSize = '12.5px';
+
+      const optDefault = document.createElement('option');
+      optDefault.value = '';
+      optDefault.textContent = 'Not sure / Check against all slots';
+      sel.appendChild(optDefault);
+
+      const savedVal = saved[c.code_key] ? JSON.stringify(saved[c.code_key]) : '';
+      c.options.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify(o.slots);
+        opt.textContent = o.label;
+        if (opt.value === savedVal) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      sel.addEventListener('change', () => {
+        const val = sel.value ? JSON.parse(sel.value) : [];
+        saveCoreSlotChoice(c.code_key, val);
+        recheckClashesOnSlotChange();
+      });
+
+      wrap.appendChild(lbl);
+      wrap.appendChild(sel);
+      list.appendChild(wrap);
+    });
+
+    sec.style.display = '';
+  } catch (e) {
+    sec.style.display = 'none';
+  }
+}
+
+/* ── STEP 3a: Generate recommendations ──────────────────────── */
+async function doRecommend() {
+  const degree     = document.getElementById('degree').value;
+  const year       = document.getElementById('year').value;
+  const department = document.getElementById('department').value;
+  const interest   = document.getElementById('interest').value.trim();
+
+  if (!degree || !year || !department) {
+    showToast('Please select the Department before generating recommendations', 'error');
+    return;
+  }
+
+  const core_slot_choices = getSelectedCoreSlots();
+  _pendingRecommendArgs = { degree, year, department, interest, manual_history: '', core_slot_choices };
+
+  const btn = document.getElementById('submit-btn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/recommend', _pendingRecommendArgs);
+    if (data.need_manual_history) {
+      showOnly('section-manual-history');
+      setLoading(btn, false);
+      return;
+    }
+    
+    renderResults(data);
+    const _anchor = document.getElementById('fallback-alert').style.display !== 'none'
+      ? document.getElementById('fallback-alert')
+      : document.getElementById('tabs-container');
+    const _navH = (document.querySelector('.navbar') || {}).offsetHeight || 48;
+    window.scrollTo({ top: _anchor.getBoundingClientRect().top + window.scrollY - _navH - 12, behavior: 'smooth' });
+    setLoading(btn, false);
+  } catch(e) {
+    showToast(e.message, 'error');
+    setLoading(btn, false);
+  }
+}
+
+/* ── STEP 3b: Re-run with manual course history ─────────────── */
+async function doRecommendWithManualHistory() {
+  if (!_pendingRecommendArgs) return;
+  const manual = document.getElementById('manual_history').value.trim();
+  const body = { ..._pendingRecommendArgs, manual_history: manual };
+  try {
+    const data = await api('/api/recommend', body);
+    
+    renderResults(data);
+    const _anchor = document.getElementById('fallback-alert').style.display !== 'none'
+    ? document.getElementById('fallback-alert')
+    : document.getElementById('tabs-container');
+    const _navH = (document.querySelector('.navbar') || {}).offsetHeight || 48;
+    window.scrollTo({ top: _anchor.getBoundingClientRect().top + window.scrollY - _navH - 12, behavior: 'smooth' });
+  } catch(e) {
+    showToast(e.message, 'error');
+  }
+}
+
+/* ── Feedback ────────────────────────────────────────────────── */
+async function doFeedback() {
+  const rating = document.getElementById('rating-input').value;
+  const text   = document.getElementById('feedback_text').value.trim();
+  if (!rating) { showToast('Please select a star rating', 'error'); return; }
+  const btn = document.getElementById('feedback-submit');
+  setLoading(btn, true);
+  try {
+    await api('/api/feedback', { rating, feedback_text: text });
+    showToast('Thank you for your feedback!', 'success');
+    setLoading(btn, false);
+    btn.disabled = true;
+  } catch(e) {
+    showToast('Could not save feedback: ' + e.message, 'error');
+    setLoading(btn, false);
+  }
+}
+
+/* ── Sign Out ────────────────────────────────────────────────── */
+async function doSignOut() {
+  try { await api('/api/sign-out', {}); } catch(e) { /* ignore */ }
+
+   // Clear auth state
+  _authToken = null;
+  sessionStorage.removeItem('dav_token');
+  sessionStorage.removeItem('dav_sid');
+
+  // Reset all form fields
+  ['student_id_otp','otp_input','interest','manual_history','feedback_text'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  ['degree','year','department'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.value = ''; el.classList.remove('has-value'); }
+  });
+
+  // Reset UI state
+  document.getElementById('profile-id-label').textContent = 'Student Profile: —';
+  document.getElementById('send-otp-error').style.display  = 'none';
+  document.getElementById('verify-otp-error').style.display = 'none';
+  document.getElementById('fallback-alert').style.display   = 'none';
+  document.getElementById('section-results').style.display  = 'none';
+  document.getElementById('feedback-section').style.display = 'none';
+  document.getElementById('tabs-container').innerHTML  = '';
+  document.getElementById('results-grid').innerHTML    = '';
+  document.getElementById('core-slots-section').style.display = 'none';
+  document.getElementById('core-slots-list').innerHTML = '';
+  _lastRecommendResponse = null;
+  
+
+  showOnly('section-send-otp');
+}
+
+/* ════════════════════════════════════════════════════════════
+   RENDER RESULTS  —  replaces all the Jinja result templates
+   ════════════════════════════════════════════════════════════ */
+
+function renderResults(data) {
+  const { eligible, i_a_r, t_s_c, rejected,
+          query_fallback, is_minor_mode, is_valid, reject_reason } = data;
+  if (is_valid !== false) {
+    _lastRecommendResponse = data;
+  }
+
+  if (data.violation_warning) {
+    showToast("⚠️ Warning: You have submitted multiple invalid queries. Your account will be suspended if you submit another.", "error");
+  }
+
+  /* fallback alert */
+  document.getElementById('fallback-alert').style.display = query_fallback ? '' : 'none';
+  if (is_valid === false) {
+    const grid = document.getElementById("results-grid");
+    let title = "No courses match your query";
+    let sub = reject_reason || "Try asking about subjects, departments, minors, grading, careers, or academic interests.";
+    
+    // If it is a garbage query reject reason
+    if (reject_reason && (reject_reason.toLowerCase().includes("meaningless") || reject_reason.toLowerCase().includes("joke") || reject_reason.toLowerCase().includes("academic"))) {
+      title = reject_reason;
+      sub = "Try asking about subjects, departments, minors, grading, careers, or academic interests.";
+    }
+
+    grid.innerHTML = `
+        <div class="empty-result" style="display:block;">
+            <div class="empty-title">
+                ${title}
+            </div>
+            <div class="empty-sub">
+                ${sub}
+            </div>
+        </div>
+    `;
+
+    document.getElementById('tabs-container').innerHTML = '';
+
+    document.getElementById('section-profile').style.display = '';
+    document.getElementById('section-manual-history').style.display = 'none';
+    document.getElementById('section-results').style.display = '';
+    document.getElementById('feedback-section').style.display = 'none';
+
+    return;
+}
+
+  /* build tabs */
+  const tabsCon = document.getElementById('tabs-container');
+  tabsCon.innerHTML = '';
+  const sections = [
+    { key: 'eligible', label: 'Eligible',                       list: eligible },
+    { key: 'consent',  label: 'Instructor Consent Required',    list: i_a_r   },
+    { key: 'tsc',      label: 'Time Slot Clash',                list: t_s_c   },
+    { key: 'rejected', label: 'Not Eligible',                   list: rejected },
+  ].filter(s => s.list && s.list.length > 0);
+
+  if (sections.length === 0) {
+  document.getElementById('tabs-container').innerHTML = '';
+  document.getElementById('results-grid').innerHTML = `
+      <div class="empty-result" style="display:block;">
+          <div class="empty-title">No courses match your query</div>
+          <div class="empty-sub">Try different interests, a broader query, or review your filters.</div>
+      </div>
+  `;
+  document.getElementById('section-profile').style.display = '';
+  document.getElementById('section-manual-history').style.display = 'none';
+  document.getElementById('section-results').style.display = '';
+  document.getElementById('feedback-section').style.display = 'none';
+  return;
+}
+
+  sections.forEach((s, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (i === 0 ? ' active' : '');
+    btn.id = 'tab-btn-' + s.key;
+    btn.onclick = () => switchTab(s.key);
+    btn.innerHTML = `${s.label} <span id="badge-${s.key}" class="badge-count">(${s.list.length})</span>`;
+    tabsCon.appendChild(btn);
+  });
+
+  /* build grid */
+  const grid = document.getElementById('results-grid');
+  grid.innerHTML = '';
+
+  sections.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.id = 'tab-content-' + s.key;
+    div.className = 'tab-content' + (i === 0 ? ' active' : '');
+
+    const inner = document.createElement('div');
+    inner.id = 'entries-' + s.key;
+    s.list.forEach((c, idx) => {
+      inner.appendChild(buildEntry(c, s.key, is_minor_mode, idx === s.list.length - 1));
+    });
+    div.appendChild(inner);
+
+    const empty = document.createElement('div');
+    empty.id = 'empty-' + s.key;
+    empty.className = 'empty-result';
+    empty.style.display = s.list.length ? 'none' : '';
+    empty.innerHTML = emptyMsg(s.key);
+    div.appendChild(empty);
+
+    grid.appendChild(div);
+  });
+
+  /* show the results section */
+  document.getElementById('section-profile').style.display = '';
+  document.getElementById('section-manual-history').style.display = 'none';
+  document.getElementById('section-results').style.display = '';
+  document.getElementById('feedback-section').style.display = '';
+
+  /* re-init selects */
+  initSelects();
+}
+
+function emptyMsg(key) {
+  if (key === 'eligible')  return '<div class="empty-title">No eligible courses found</div><div class="empty-sub">Try different interests or review your course history</div>';
+  if (key === 'consent')   return '<div class="empty-title">No courses require consent</div>';
+  if (key === 'tsc')       return '<div class="empty-title">No slot conflicts found</div>';
+  if (key === 'rejected')  return '<div class="empty-title">All courses are eligible</div>';
+  return '';
+}
+
+/* ── Favourites Controller ──────────────────────────────────── */
+let _favsData = null;
+let _activeFavTab = 'eligible';
+
+function isFavourite(code) {
+  try {
+    const favs = getFavouritesList();
+    return favs.some(f => f.code === code);
+  } catch (e) {
+    return false;
+  }
+}
+function toggleFavourite(btn, code, name) {
+  try {
+    let favs = getFavouritesList();
+    const idx = favs.findIndex(f => f.code === code);
+    let removed = false;
+    if (idx > -1) {
+      favs.splice(idx, 1);
+      btn.textContent = '☆';
+      btn.style.color = 'var(--ts)';
+      removed = true;
+    } else {
+      favs.push({ code, name });
+      btn.textContent = '★';
+      btn.style.color = '#F9AB00';
+    }
+    saveFavouritesList(favs);
+
+    // Update active page stars if any
+    document.querySelectorAll('.fav-star-btn').forEach(starBtn => {
+      if (starBtn.getAttribute('data-fav-code') === code) {
+        starBtn.textContent = btn.textContent;
+        starBtn.style.color = btn.style.color;
+      }
+    });
+
+    // Dynamically remove from modal list if open without requiring network reload
+    const modal = document.getElementById('favs-modal');
+    if (modal && modal.style.display === 'flex' && _favsData && removed) {
+      for (const key of ['eligible', 'i_a_r', 't_s_c', 'rejected']) {
+        if (_favsData[key]) {
+          _favsData[key] = _favsData[key].filter(c => c.code !== code);
+        }
+      }
+      renderFavsResults();
+    }
+  } catch (e) {
+    console.error('Failed to toggle favourite:', e);
+  }
+}
+async function showFavouritesModal() {
+  const modal = document.getElementById('favs-modal');
+  const card = modal.querySelector('.modal-card');
+  card.classList.add('modal-card-wide');
+  
+  const tabsContainer = document.getElementById('favs-tabs-container');
+  const listContainer = document.getElementById('favs-list-container');
+  
+  tabsContainer.style.display = 'none';
+  tabsContainer.innerHTML = '';
+  listContainer.innerHTML = '';
+
+  try {
+    const favs = getFavouritesList();
+    if (favs.length === 0) {
+      listContainer.innerHTML = `<p style="text-align:center;color:var(--tm);margin:20px 0;">No favourite courses added yet</p>`;
+      modal.style.display = 'flex';
+      return;
+    }
+
+    // Check profile variables
+    const degree = document.getElementById('degree').value;
+    const year = document.getElementById('year').value;
+    const department = document.getElementById('department').value;
+    const manualHistoryEl = document.getElementById('manual_history');
+    const manualHistory = manualHistoryEl ? manualHistoryEl.value.trim() : '';
+
+    if (!degree || !year || !department) {
+      listContainer.innerHTML = `
+        <div style="text-align:center;color:var(--no);margin:20px 0;padding:0 20px;">
+          <p style="font-weight:600;margin-bottom:8px;">Profile Information Incomplete</p>
+          <p style="font-size:13px;color:var(--ts);">Please select the Department in the profile form to check eligibility, course descriptions, and slot clashes for your favourites</p>
+        </div>
+      `;
+      modal.style.display = 'flex';
+      return;
+    }
+
+    // Show spinner while loading
+    listContainer.innerHTML = `
+      <div style="text-align:center;padding:40px 0;">
+        <div class="spinner" style="margin:0 auto 12px auto;width:30px;height:30px;border:3px solid var(--bd);border-top:3px solid var(--gr);border-radius:50%;animation:spin 1s linear infinite;"></div>
+        <p style="color:var(--ts);font-size:13px;">Analyzing favourites eligibility and slot clashes...</p>
+      </div>
+    `;
+    modal.style.display = 'flex';
+
+    _favsData = await api('/api/favourites-info', {
+      codes: favs.map(f => f.code),
+      degree,
+      year,
+      department,
+      manual_history: manualHistory,
+      core_slot_choices: getSelectedCoreSlots()
+    });
+    renderFavsResults();
+
+  } catch (e) {
+    console.error(e);
+    listContainer.innerHTML = `<p style="text-align:center;color:var(--no);margin:20px 0;padding: 0 20px;">Error analyzing favourites: ${esc(e.message)}</p>`;
+    modal.style.display = 'flex';
+  }
+}
+function closeFavouritesModal() {
+  document.getElementById('favs-modal').style.display = 'none';
+}
+function removeFromFavs(btn, code) {
+  try {
+    let favs = getFavouritesList();
+    favs = favs.filter(f => f.code !== code);
+    saveFavouritesList(favs);
+    
+    // Update active page stars
+    document.querySelectorAll('.fav-star-btn').forEach(starBtn => {
+      if (starBtn.getAttribute('data-fav-code') === code) {
+        starBtn.textContent = '☆';
+        starBtn.style.color = 'var(--ts)';
+      }
+    });
+
+    // Update modal list view
+    if (_favsData) {
+      for (const key of ['eligible', 'i_a_r', 't_s_c', 'rejected']) {
+        if (_favsData[key]) {
+          _favsData[key] = _favsData[key].filter(c => c.code !== code);
+        }
+      }
+      renderFavsResults();
+    }
+  } catch (e) {
+    console.error('Failed to remove favourite:', e);
+  }
+}
+function renderFavsResults() {
+  if (!_favsData) return;
+  const { eligible, i_a_r, t_s_c, rejected } = _favsData;
+  const tabsContainer = document.getElementById('favs-tabs-container');
+  const listContainer = document.getElementById('favs-list-container');
+  
+  tabsContainer.innerHTML = '';
+  listContainer.innerHTML = '';
+
+  const sections = [
+    { key: 'eligible', label: 'Eligible',                    list: eligible || [] },
+    { key: 'consent',  label: 'Consent Required',            list: i_a_r || [] },
+    { key: 'tsc',      label: 'Slot Clash',                  list: t_s_c || [] },
+    { key: 'rejected', label: 'Not Eligible',                list: rejected || [] }
+  ];
+
+  const visibleSections = sections.filter(s => s.list.length > 0);
+  
+  if (visibleSections.length === 0) {
+    listContainer.innerHTML = `<p style="text-align:center;color:var(--tm);margin:20px 0;">No active favourites remaining in this status</p>`;
+    tabsContainer.style.display = 'none';
+    return;
+  }
+
+  tabsContainer.style.display = 'flex';
+
+  if (!visibleSections.some(s => s.key === _activeFavTab)) {
+    _activeFavTab = visibleSections[0].key;
+  }
+
+  visibleSections.forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (s.key === _activeFavTab ? ' active' : '');
+    btn.onclick = () => {
+      _activeFavTab = s.key;
+      renderFavsResults();
+    };
+    btn.innerHTML = `${s.label} <span class="badge-count">(${s.list.length})</span>`;
+    tabsContainer.appendChild(btn);
+  });
+
+  const activeSection = sections.find(s => s.key === _activeFavTab);
+  if (activeSection && activeSection.list.length > 0) {
+    activeSection.list.forEach((c, idx) => {
+      const card = buildEntry(c, _activeFavTab, false, idx === activeSection.list.length - 1);
+      listContainer.appendChild(card);
+    });
+  }
+}
+
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function cleanSlot(s)       { return String(s||'N/A').replace(/\r\n|\r/g,'\n'); }
+// "A (Assistant); B (Instructor)" -> { instructors: ['B'], assistants: ['A'] }
+function splitStaff(s) {
+  var inst = [], asst = [];
+  String(s || '').split(/;|\r\n|\r|\n/).forEach(function (p) {
+    p = p.trim();
+    if (!p || p === '-') return;
+    var m = p.match(/^(.*?)\s*\(Assistants?\)$/i);
+    if (m) { if (m[1].trim()) asst.push(m[1].trim()); }
+    else { p = p.replace(/\s*\(Instructor\)/gi, '').trim(); if (p) inst.push(p); }
+  });
+  return { instructors: inst, assistants: asst };
+}
+function cleanInstructor(s) { return splitStaff(s).instructors.join(', ') || 'N/A'; }
+function cleanAssistants(s) { return splitStaff(s).assistants.join(', '); }
+
+function buildEntry(c, section, isMinorMode, isLast) {
+  const el = document.createElement('div');
+
+  /* entry class */
+  let cls = 'entry ';
+  if (section === 'eligible') cls += 'entry-ok';
+  else if (section === 'consent')  cls += 'entry-consent';
+  else if (section === 'tsc')      cls += 'entry-clash';
+  else                             cls += 'entry-no';
+  if (isLast) cls += ' entry-last';
+  el.className = cls;
+
+  /* data attributes */
+  el.dataset.divisions   = JSON.stringify(c.divisions || []);
+  el.dataset.defaultIdx  = c.default_idx || 0;
+  el.dataset.hasMinor    = c.has_minor ? 'true' : 'false';
+  el.dataset.minorOnly   = c.minor_only ? 'true' : 'false';
+  el.dataset.section     = section;
+  el.dataset.homeSection = section;
+  if (section === 'eligible') {
+    el.dataset.code    = c.code;
+    el.dataset.name    = c.name;
+    el.dataset.credits = c.credits || 6;
+    const defDiv = (c.divisions || [])[c.default_idx || 0] || {};
+    el.dataset.slotNum  = defDiv.slot_num || 'N/A';
+    el.dataset.isMinor  = defDiv.is_minor ? 'true' : 'false';
+  }
+
+  const defDivObj = (c.divisions || [])[c.default_idx || 0] || {};
+  const defIsMinor = !!defDivObj.is_minor;
+
+  /* ── minor label ── */
+  const minorLabelHtml = (isMinorMode && c.minor_type)
+    ? `<span class="entry-minor-label" data-fixed="1">${esc(c.minor_type)}</span>`
+    : (c.has_minor
+        ? `<span class="entry-minor-label" ${!defIsMinor ? 'style="display:none"' : ''}>  Minor</span>`
+        : '');
+
+  /* ── code row ── */
+  const isFav = isFavourite(c.code);
+  const starIcon = isFav ? '★' : '☆';
+  const starColor = isFav ? 'color:#F9AB00;' : 'color:var(--ts);';
+  let html = `
+    <div class="entry-code-row">
+      <span class="entry-code">${esc(c.code)}</span>
+      <span class="entry-name">: ${esc(c.name)}</span>
+      ${minorLabelHtml}
+      <span class="entry-actions" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button data-fav-code="${esc(c.code)}" class="fav-star-btn" style="background:none;border:none;cursor:pointer;font-size:20px;padding:4px;line-height:1;${starColor}outline:none;" onclick="event.stopPropagation(); toggleFavourite(this, '${esc(c.code)}', '${esc(c.name)}')">${starIcon}</button>
+        <span class="entry-chevron" onclick="event.stopPropagation(); toggleEntry(this.closest('.entry'))">&#9662;</span>
+      </span>
+    </div>`;
+
+  /* ── division dropdown ── */
+  if ((c.divisions || []).length > 1) {
+    html += `<div class="entry-div-wrap"><select class="div-select" onclick="event.stopPropagation()" onchange="switchDivision(this)">`;
+    (c.divisions || []).forEach((d, i) => {
+      const instrSuffix = (d.division && !d.is_minor) ? ` — ${esc(cleanInstructor(d.instructor))}` : '';
+      html += `<option value="${i}" data-slot-num="${esc(d.slot_num||'N/A')}" data-instructor="${esc(cleanInstructor(d.instructor))}" data-is-minor="${d.is_minor?'true':'false'}">${esc(d.label)}${instrSuffix}</option>`;
+    });
+    html += `</select></div>`;
+  }
+
+  /* ── meta ── */
+  html += `<div class="entry-meta">
+    <strong>Slot</strong>&nbsp;:&nbsp;<span class="div-slot">${esc(cleanSlot(c.slot))}</span><br>
+    <strong>Instructor</strong>&nbsp;:&nbsp;<span class="div-instructor">${esc(cleanInstructor(c.instructor))}</span>
+    <span class="div-assist-row"${cleanAssistants(c.instructor) ? '' : ' style="display:none"'}><br><strong class="div-assist-label">${splitStaff(c.instructor).assistants.length > 1 ? 'Assistants' : 'Assistant'}</strong>&nbsp;:&nbsp;<span class="div-assistants">${esc(cleanAssistants(c.instructor))}</span></span>
+  </div>`;
+
+  /* ── equiv ── */
+  if (c.equiv && (c.equiv.regular || c.equiv.minor)) {
+    const initEquiv = defIsMinor ? (c.equiv.minor||[]) : (c.equiv.regular||[]);
+    const show = initEquiv.length > 0;
+    html += `<div class="entry-equiv-msg"
+      data-equiv-regular="${esc((c.equiv.regular||[]).join(', '))}"
+      data-equiv-minor="${esc((c.equiv.minor||[]).join(', '))}"
+      ${!show ? 'style="display:none"' : ''}>
+      &#9432;&nbsp;Equivalent Course(s): <span class="equiv-text">${esc(initEquiv.join(', '))}</span>
+    </div>`;
+  }
+
+  /* ── minor-only registration note ── */
+  if (c.has_minor) {
+      html += `<div class="minor-msg" ${!defIsMinor ? 'style="display:none"' : ''}>
+      &#9432;&nbsp;Minor electives are registered in a <strong>separate process before</strong>
+      the regular registration window, and are allotted strictly on the basis of <strong>CPI</strong>
+    </div>`;
+  }
+
+  /* ── minor mode remarks ── */
+  if(isMinorMode){
+    if (c.minor_remark) {
+        html += `
+            <div class="minor-remark-warning">
+                &#9432;&nbsp;${esc(c.minor_remark)}
+            </div>
+        `;
+    }
+  }
+
+  /* ── high-demand course notice ── */
+  if (c.high_demand) {
+    html += `<div class="minor-msg static-msg">
+      &#9432;&nbsp;This is a <strong>High-Demand</strong> course. It has to be taken during <strong>pre-registration</strong>.
+    </div>`;
+  }
+
+  /* ── half-semester course notice ── */
+  if (c.half_semester !== undefined && c.half_semester !== null) {
+    const _half = c.half_semester === 'first' ? ' (<strong>first half</strong> of the semester)'
+                : c.half_semester === 'second' ? ' (<strong>second half</strong> of the semester)' : '';
+    html += `<div class="minor-msg static-msg">
+      &#9432;&nbsp;This is a <strong>Half-Semester</strong> course${_half}. It runs for only part of the semester, so check the academic calendar for its dates.
+    </div>`;
+  }
+
+  /* ── eligibility reason ── */
+  if (c.reason) {
+    html += `<div class="entry-reason">&#9888; ${esc(c.reason)}</div>`;
+  }
+
+  /* ── tsc clash msg ── */
+  if (section === 'tsc' && c.clashing_with) {
+    html += `<div class="entry-clash-msg">&#9203;&nbsp;Time slot clashes with <span class="clash-courses">${esc((c.clashing_with||[]).join(', '))}</span></div>`;
+  }
+  const scores = [];
+
+  if ((c.norm_rrf || 0) > 0) {
+    scores.push(
+      `<span><strong>Semantic Score</strong>: ${((c.norm_rrf || 0) * 100).toFixed(1)}% &nbsp</span>`
+    );
+  }
+
+  if ((c.norm_ps || 0) > 0) {
+    const _batch = parseInt(document.getElementById('year').value, 10);
+    const _now   = new Date();
+    const _acadYear = _now.getMonth() >= 6 ? _now.getFullYear() : _now.getFullYear() - 1;
+    const _psLabel  = (_acadYear - _batch === 1) ? 'Popularity Score' : 'Co-enrollment Score';
+    scores.push(
+      `<span><strong>${_psLabel}</strong>: ${((c.norm_ps || 0) * 100).toFixed(1)}% &nbsp</span>`
+    );
+  }
+  
+  if ((c.final_score || 0) > 0) {
+    scores.push(
+      `<span><strong>Final Score</strong>: ${((c.final_score || 0) * 100).toFixed(1)}%</span>`
+    );
+  }
+
+  if (scores.length > 0) {
+    html += `<div class="score">${scores.join("")}</div>`;
+  }
+
+  /* ── description + grade stats ── */
+  if (c.description) {
+    html += `<div class="entry-desc-wrap"><div class="entry-desc-divider"></div>`;
+    if (c.grade_stats) {
+      html += buildGradeStats(c.grade_stats);
+    }
+    html += `<div class="entry-desc-label">Description</div><p class="entry-desc-text">${esc(c.description)}</p></div>`;
+  }
+
+  el.innerHTML = html;
+  return el;
+}
+
+function buildGradeStats(gradeStats) {
+  const years    = Object.keys(gradeStats);
+  const maxDivs  = Math.max(...years.map(y => gradeStats[y].length));
+  const numYears = years.length;
+  const pieSize  = maxDivs <= 1 ? 200 : (maxDivs === 2 ? 155 : (maxDivs === 3 ? 115 : 90));
+  const stack    = (maxDivs > 2) || (numYears > 1 && maxDivs > 1);
+
+  let html = `<div class="grade-stats-wrap"><div class="grade-stats-label">Grading Statistics</div>
+    <div class="grade-years-row${stack ? ' grade-years-col' : ''}">`;
+
+  years.forEach(yr => {
+    html += `<div class="grade-year-block"><p class="grade-year-name">${esc(yr)}</p><div class="grade-divs-row">`;
+    gradeStats[yr].forEach(d => {
+      const statDiv = d.division === 'M' ? 'minor' : (d.division === 'Main' ? 'main' : 'other');
+      const divLabel = d.division === 'Main' ? 'Elective' : (d.division === 'M' ? 'Minor' : d.division);
+      html += `<div class="grade-div-block" data-stat-div="${statDiv}">
+        <p class="grade-div-name">${esc(divLabel)} - ${d.total} students</p>
+        <div class="grade-chart-row">
+          <div class="grade-chart-wrap">
+            <canvas class="grade-pie-chart" data-grades='${JSON.stringify(d.grades)}' width="${pieSize}" height="${pieSize}"></canvas>
+          </div>
+          <div class="grade-pct-col">
+            <p class="grade-pct-item"><span class="grade-pct-label">%AP</span><span class="grade-pct-val">${d.pct_ap}%</span></p>
+            <p class="grade-pct-item"><span class="grade-pct-label">%AA</span><span class="grade-pct-val">${d.pct_aa}%</span></p>
+            <p class="grade-pct-item"><span class="grade-pct-label">AA+AB</span><span class="grade-pct-val">${d.pct_aa_ab}%</span></p>
+          </div>
+        </div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+
+  html += `</div></div><div class="grade-stats-divider"></div>`;
+  return html;
+}
+
+/* ════════════════════════════════════════════════════════════
+   EXISTING JS  —  unchanged from original (no Jinja references)
+   ════════════════════════════════════════════════════════════ */
+
+function initSelects() {
+  document.querySelectorAll('.field select').forEach(function(sel) {
+    function upd() { sel.classList.toggle('has-value', !!sel.value); }
+    sel.addEventListener('change', upd);
+    upd();
+  });
+}
+
+function toggleEntry(el) {
+  el.classList.toggle('expanded');
+  if (el.classList.contains('expanded')) {
+    var sel = el.querySelector('.div-select');
+    try {
+      var divs = JSON.parse(el.dataset.divisions);
+      var d    = sel ? divs[parseInt(sel.value)] : divs[0];
+      updateGradeStats(el, d.is_minor);
+      initGradeCharts(el);
+    } catch(e) {}
+  }
+}
+
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  var btn = document.getElementById('theme-btn');
+  if (btn) btn.textContent = dark ? '🌙' : '☀️';
+}
+
+function toggleTheme() {
+  var dark = !document.documentElement.classList.contains('dark');
+  localStorage.setItem('cr-theme', dark ? 'dark' : 'light');
+  applyTheme(dark);
+}
+
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+  const tb = document.getElementById('tab-btn-' + tabId);
+  const tc = document.getElementById('tab-content-' + tabId);
+  if (tb) tb.classList.add('active');
+  if (tc) tc.classList.add('active');
+}
+
+function updateGradeStats(entry, isMinor) {
+  var mainBlocks  = entry.querySelectorAll('.grade-div-block[data-stat-div="main"]');
+  var minorBlocks = entry.querySelectorAll('.grade-div-block[data-stat-div="minor"]');
+  if (mainBlocks.length === 0 || minorBlocks.length === 0) return;
+  mainBlocks.forEach(function(b)  { b.style.display = isMinor ? 'none' : ''; });
+  minorBlocks.forEach(function(b) { b.style.display = isMinor ? ''     : 'none'; });
+}
+
+function switchDivision(sel) {
+  var entry    = sel.closest('.entry');
+  var divs     = JSON.parse(entry.dataset.divisions);
+  var d        = divs[parseInt(sel.value)];
+
+  entry.querySelector('.div-slot').textContent       = cleanSlot(d.slot || 'N/A');
+  entry.querySelector('.div-instructor').textContent = cleanInstructor(d.instructor || 'N/A');
+  var aRow = entry.querySelector('.div-assist-row');
+  if (aRow) {
+    var st = splitStaff(d.instructor || '');
+    aRow.style.display = st.assistants.length ? '' : 'none';
+    aRow.querySelector('.div-assistants').textContent = st.assistants.join(', ');
+    aRow.querySelector('.div-assist-label').textContent = st.assistants.length > 1 ? 'Assistants' : 'Assistant';
+  }
+
+  var minorLabel = entry.querySelector('.entry-minor-label');
+  if (minorLabel && !minorLabel.dataset.fixed)
+    minorLabel.style.display = d.is_minor ? 'inline' : 'none';
+
+  var clashMsg = entry.querySelector('.entry-clash-msg');
+  var cw = d.clashes_with || [];
+  if (clashMsg) {
+    if (cw.length > 0) {
+      clashMsg.style.display = 'flex';
+      var cwEl = clashMsg.querySelector('.clash-courses');
+      if (cwEl) cwEl.textContent = cw.join(', ');
+    } else {
+      clashMsg.style.display = 'none';
+    }
+  }
+
+  var minorMsg = entry.querySelector('.minor-msg:not(.static-msg)');
+  if (minorMsg) minorMsg.style.display = d.is_minor ? 'block' : 'none';
+
+  var equivMsg = entry.querySelector('.entry-equiv-msg');
+  if (equivMsg) {
+    var equivList = d.is_minor ? equivMsg.dataset.equivMinor : equivMsg.dataset.equivRegular;
+    if (equivList) {
+      equivMsg.querySelector('.equiv-text').textContent = equivList;
+      equivMsg.style.display = 'block';
+    } else {
+      equivMsg.style.display = 'none';
+    }
+  }
+  updateGradeStats(entry, d.is_minor);
+
+  var currentSection = entry.dataset.section;
+  var isClash        = cw && cw.length > 0;
+  var targetSection  = isClash ? 'tsc' : (entry.dataset.homeSection || 'eligible');
+
+  if (currentSection !== targetSection &&
+      (currentSection === 'eligible' || currentSection === 'tsc' || currentSection === 'consent')) {
+    var targetList = document.getElementById('entries-' + targetSection);
+    var wrap       = entry.closest('.entry-wrap') || entry;
+    if (targetList) {
+      targetList.appendChild(wrap);
+      entry.dataset.section = targetSection;
+      updateSectionCounts();
+    }
+  }
+}
+
+function updateSectionCounts() {
+  [
+    { listId:'entries-eligible', badgeId:'badge-eligible', emptyId:'empty-eligible', suffix:'Found' },
+    { listId:'entries-consent',  badgeId:'badge-consent',  emptyId:'empty-consent',  suffix:'Courses' },
+    { listId:'entries-tsc',      badgeId:'badge-tsc',      emptyId:'empty-tsc',      suffix:'Clashes' },
+    { listId:'entries-rejected', badgeId:'badge-rejected', emptyId:'empty-rejected', suffix:'Blocked' },
+  ].forEach(function(s) {
+    var list  = document.getElementById(s.listId);
+    var badge = document.getElementById(s.badgeId);
+    var empty = document.getElementById(s.emptyId);
+    if (!list || !badge) return;
+    var count = Array.from(list.querySelectorAll('.entry')).filter(e => e.style.display !== 'none').length;
+    badge.textContent = '(' + count + ')';
+    if (empty) empty.style.display = count === 0 ? 'block' : 'none';
+  });
+}
+
+function initStars() {
+  var stars  = document.querySelectorAll('.star');
+  var input  = document.getElementById('rating-input');
+  var submit = document.getElementById('feedback-submit');
+  if (!stars.length) return;
+  stars.forEach(function(star) {
+    star.addEventListener('click', function() {
+      var val = parseInt(this.dataset.value);
+      input.value = val;
+      submit.disabled = false;
+      stars.forEach(function(s) {
+        s.classList.toggle('active', parseInt(s.dataset.value) <= val);
+        s.classList.remove('hover');
+      });
+    });
+    star.addEventListener('mouseover', function() {
+      var val = parseInt(this.dataset.value);
+      stars.forEach(function(s) { s.classList.toggle('hover', parseInt(s.dataset.value) <= val); });
+    });
+    star.addEventListener('mouseout', function() {
+      stars.forEach(function(s) { s.classList.remove('hover'); });
+    });
+  });
+}
+
+function gradeColor(grade) {
+  var colors = {
+    'AA':'#D0F0C0','AB':'#ACE1AF','AP':'#98FB98','AU':'#D3D3D3','BB':'#AFEEEE',
+    'BC':'#87CEFA','CC':'#EEE8AA','CD':'#FFFDD0','DD':'#F7E7CE','FF':'#FFEFD5',
+    'FR':'#FBCEB1','DX':'#FFDDF4','II':'#FFB7C5','NP':'#DBD7D2','PP':'#F2F3F4'
+  };
+  return colors[grade] || '#9C9080';
+}
+
+function initGradeCharts(entryEl) {
+  entryEl.querySelectorAll('.grade-pie-chart:not([data-initialized])').forEach(function(canvas) {
+    var grades = JSON.parse(canvas.dataset.grades);
+    var labels = Object.keys(grades);
+    var values = Object.values(grades);
+    new Chart(canvas, {
+      type: 'pie',
+      data: {
+        labels: labels,
+        datasets: [{
+          data: values,
+          backgroundColor: labels.map(gradeColor),
+          borderWidth: 0,
+          borderColor: getComputedStyle(document.documentElement).getPropertyValue('--pc').trim() || '#fff'
+        }]
+      },
+      options: {
+        responsive: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: function(ctx) { return ' ' + ctx.label + ': ' + ctx.parsed; } } }
+        }
+      }
+    });
+    canvas.setAttribute('data-initialized', 'true');
+  });
+}
+
+/* ── Enter-key shortcuts ─────────────────────────────────────── */
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Enter') return;
+  const sendOtpSection   = document.getElementById('section-send-otp');
+  const verifyOtpSection = document.getElementById('section-verify-otp');
+  if (sendOtpSection   && sendOtpSection.style.display   !== 'none') { e.preventDefault(); doSendOtp(); }
+  else if (verifyOtpSection && verifyOtpSection.style.display !== 'none') { e.preventDefault(); doVerifyOtp(); }
+});
+
+/* ── Session restore on load ─────────────────────────────────── */
+function restoreSession() {
+  if (!_authToken) return;
+
+  const sid = sessionStorage.getItem('dav_sid') || '';
+  const ts  = Number(sessionStorage.getItem('dav_token_ts') || 0);
+
+  const stale =
+       !sid                                       
+    || sid.length < 3 || !/^\d\d/.test(sid)        
+    || sid[2] !== 'b'                              
+    || !ts || Date.now() - ts > AUTH_LIFETIME_MS;
+
+  if (stale) {
+    _authToken = null;
+    ['dav_token', 'dav_sid', 'dav_token_ts'].forEach(k => sessionStorage.removeItem(k));
+    return;
+  }
+
+  // Batch Year: derived from roll prefix, read-only input
+  const yr = document.getElementById('year');
+  yr.value = '20' + sid.slice(0, 2);
+  yr.classList.add('has-value');
+
+  document.getElementById('profile-id-label').textContent = 'Student Profile: ' + sid;
+  showOnly('section-profile');
+}
+
+/* ── Boot ──────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', function() {
+  initSelects();
+  applyTheme(localStorage.getItem('cr-theme') === 'dark');
+  initStars();
+  restoreSession();
+  ['degree', 'department'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', loadCoreSlotOptions);
+  });
+  loadCoreSlotOptions();
+});
+
+</script>
+
+</body>
+</html>

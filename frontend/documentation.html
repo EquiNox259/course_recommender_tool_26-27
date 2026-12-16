@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Documentation — Course Recommender</title>
+  <title>Documentation: Course Recommender</title>
 
   <!-- Same font stack as main app -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,11 +29,11 @@
   <div class="nav-left">
     <a href="/about" class="nav-brand-link">
       <img id="dav-icon" class="nav-logo" src="/DAV_Logo.svg" alt="DAV">
-      <span class="nav-title">Data Analytics and Visualization Team</span>
+      <span class="nav-title"><span class="t-full">Data Analytics and Visualization Team</span><span class="t-short">DAV Team</span></span>
     </a>
   </div>
   <div class="nav-right">
-    <a href="/" class="nav-docs-link">Recommender</a>
+    <a href="/" class="nav-docs-link"><span class="t-full">Recommender</span><span class="t-short">Recommender</span></a>
     <a href="/about" class="nav-docs-link">About</a>
     <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Toggle theme">☀️</button>
     <a href="https://ugac-iitb.github.io/UGAC-IITB/divisions/9" target="_blank" rel="noopener">
@@ -52,6 +52,7 @@
     <div class="doc-toc-title">Contents</div>
     <ul>
       <li><a href="#intro">1. Introduction</a></li>
+      <li><a class="toc-sub" href="#search-syntax">Search Syntax</a></li>
       <li><a href="#scores">2. Score Computation</a></li>
       <li><a class="toc-sub" href="#ps">People's Score</a></li>
       <li><a class="toc-sub" href="#iss">Interest Similarity Score</a></li>
@@ -67,7 +68,7 @@
   <!-- ── Main content ─────────────────────────────────────────── -->
   <div class="doc-content">
 
-    <h1 class="doc-page-title">Course Recommender — Documentation</h1>
+    <h1 class="doc-page-title">Course Recommender: Documentation</h1>
     <p class="doc-page-sub">
       A technical reference for the DAV Team Course Recommender, IIT Bombay
     </p>
@@ -86,36 +87,32 @@
         </p>
         <ul>
           <li>
-            <strong>People's Score (PS)</strong> — captures collective intelligence
+            <strong>Popularity/Co-enrollment Score (PS)</strong>: captures collective intelligence
             by analysing enrollment overlap across the student body. It answers:
             <em>"What courses did students with a similar history tend to take?"</em>
           </li>
           <li>
-            <strong>Interest Similarity Score (ISS)</strong> — uses semantic
-            embeddings and keyword mapping to match course content against the student's stated
+            <strong>Interest Similarity Score (ISS)</strong>: uses semantic
+            embeddings and keyword mapping to match course content against your stated
             research interests and skills. It answers:
             <em>"What courses are most relevant to what I actually want to learn?"</em>
           </li>
         </ul>
         <p>
           The final recommendation score is a <strong>weighted sum</strong> of PS
-          and ISS, with the weights controlled by a set of options so each student can tune
-          the balance to their preference. After scoring, every candidate course is
+          and ISS, with the weights controlled by a set of options sothat you can tune
+          the balance to your preference. After scoring, every candidate course is
           passed through a multi-layer eligibility engine before being shown.
         </p>
         <div class="doc-infobox">
           &#9432;&nbsp; The recommender operates on the currently running semester's
-          course list. Eligibility checks reflect the student's academic history,
-          department restrictions, prerequisites, and time-slot constraints for that
-          semester.
+          course list. Eligibility checks reflect department restrictions, prerequisites, 
+          and time-slot constraints for that semester.
         </div>
       </div>
     </section>
 <!-- ── 1.5 Search Syntax ──────────────────────────────────── -->
-    <section class="doc-section" id="search-syntax">
-      <h2 class="doc-section-title">
-        <span class="sec-num">2</span> Search Syntax
-      </h2>
+    <h3 class="doc-subsection-title" id="search-syntax"> Search Syntax </h3>
       <div class="doc-body">
         <p>
           Describe what you're looking for naturally. You can search by topic, career goal, department, minor, or grading preference, and combine multiple filters in one query.
@@ -156,7 +153,6 @@
         </div>
       </div>
     </section>
-
     <!-- ── 2. Score Computation ─────────────────────────────── -->
     <section class="doc-section" id="scores">
       <h2 class="doc-section-title">
@@ -164,12 +160,26 @@
       </h2>
 
       <!-- 2.1 PS -->
-      <h3 class="doc-subsection-title" id="ps">2.1 People's Score (PS)</h3>
+      <h3 class="doc-subsection-title" id="ps">2.1 Popularity/Co-enrollment Score (PS)</h3>
       <div class="doc-body">
         <p>
-          The People's Score measures co-enrollment similarity between two courses,
-          based on seniors' inputs. For a course <em>h</em> in the
-          student's history and a candidate course <em>c</em>:
+          This score goes by two names, because it works slightly differently depending on
+          your year of study:
+        </p>
+        <ul>
+          <li>
+            <strong>Popularity Score (Only for Sophies):</strong> Since you have mostly
+            completed common first-year courses so far, comparing your history against the
+            entire student body would not say much. Instead, the score looks only at seniors
+            from your own department.
+          </li>
+          <li>
+            <strong>Co-enrollment Score:</strong> Your full course history is
+            compared against the enrollment records of all students across all courses.
+          </li>
+        </ul>
+        <p>
+          For a course <em>h</em> in the student's history and a candidate course <em>c</em>:
         </p>
       </div>
       <div class="formula-block">
@@ -369,13 +379,19 @@
           The results page displays course entries grouped into the four
           eligibility sections. Each entry can be expanded to show the full
           course description. A division dropdown (where applicable) updates the
-          displayed slot, instructor, and eligibility status in real time.
-
+          displayed slot, instructor, and eligibility status in real time. </p>
+        <p>
           Expanding any entry reveals year-wise
           <strong>grading statistics</strong> in the form of pie charts of grade distributions with
           %AP, %AA, and %(AA+AB), along with the full course description. Only the statistics
-          corresponding to the selected division type are shown.
-
+          corresponding to the selected division type are shown. </p>
+          <p>
+          Any course can also be starred as a 
+          <strong>favourite</strong>. Favourites are remembered on your device and can be reviewed anytime 
+          from the Favourites tab, and every new set of recommendations is checked for time-slot clashes against your
+          favourite courses as well, not just your core courses. The favourite-specific eligibility engine results
+          can be viewed in the favourites section exclusively. </p>
+          <p>
           All course-related information has been taken from the <strong>Internal ASC Portal</strong>.
         </p>
       </div>
@@ -393,7 +409,7 @@
         </li>
         <li>
           <strong>ii.</strong> Every recommended course is validated against department restrictions,
-          prerequisite expressions, and time-slot constraints before display.
+          prerequisite expressions, and time-slot constraints before display. This is also valid for courses marked as "Favourite".
         </li>
         <li>
           <strong>iii.</strong> Division-level navigation allows students to check time-slot clash,
@@ -421,10 +437,17 @@
 </div><!-- /.doc-layout -->
 
 <!-- Footer -->
-<footer style="text-align:center; padding:24px;
-               font-family:var(--font-body); font-size:12px; color:var(--tm);
-               border-top:1px solid var(--bc)">
+<footer style="text-align:center;padding:24px;font-family:var(--font-body);font-size:14px;color:var(--tp);border-top:1px solid var(--bc)">
+  Made with ♥️ by
+  <br>
   &copy; 2026 DAV Team &nbsp;|&nbsp; UGAC, IIT Bombay
+  <br>
+  <span style="font-size:14px;color:var(--tp);opacity:0.65;">
+    All course-related information is sourced from the
+    <a href="https://asc.iitb.ac.in" target="_blank" style="color:inherit;text-decoration:underline;text-underline-offset:2px;">
+      Internal ASC Portal
+    </a>
+  </span>
 </footer>
 
 <script>

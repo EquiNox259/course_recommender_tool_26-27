@@ -1,0 +1,80 @@
+Course Code,Course Name,Prereq_Note
+AE 153,Introduction to Aerospace Engg.,Yes
+AE 238,Aerospace Structural Mechanics,Yes
+AE 244,Low Speed Aerodynamics,Yes
+AE 332,Aircraft Design,Yes
+BB 427,Introduction to Neural Engineering,Yes
+BB 610,Biomedical Microsystems,Yes
+BB 625,Motor Control in Health and Disease,Yes
+BB 655,Introduction to Biomedical Optics,Yes
+BB 670,Introduction to Biomedical Ultrasound,Yes
+BB 674,Biomedical Image Processing,Yes
+CH 202,Transition Metal Chemistry,Yes
+CH 216,Thermodynamics and Chemical Kinetics,Yes
+CH 302,Chemistry of Main Group Elements,Yes
+CH 304,Chemistry of Biomolecules,Yes
+CH 306,Group theory and Spectroscopy Techniques,Yes
+CH 404,Physical Organic Chemistry,Yes
+CH 406,Thermal and Photochemical Reactions,Yes
+CH 408,Molecular Energetics and Dynamics,Yes
+CH 438,Chemistry of Main Group Elements,Yes
+CH 442,Molecular Spectroscopy,Yes
+CS 213,Data Structures and Algorithms,Yes
+CS 218,Design and Analysis of Algorithms,Yes
+CS 224,Computer Networks,Yes
+CS 228,Logic for Computer Science,Yes
+CS 310,Automata Theory,Yes
+DH 304,Economics of Health Care,Yes
+DH 602,Machine Learning and Statistical Methods in Healthcare,Yes
+DH 604,R & D Project-I,Yes
+DH 606,Applied Healthcare Signal Analytics,Yes
+DH 608,Bayesian Reasoning for Health Data,Yes
+DH 610,Human Genetics and Genetic Data Analysis,Yes
+DS 203,Programming for Data Science,Yes
+DS 303,Introduction to Machine Learning,Yes
+EE 115,Electrical Machines and Drives,Yes
+EE 207,Electronic Devices & Circuits,Yes
+EE 242,Power Electronics and Power Systems,Yes
+EE 302,Control Systems,Yes
+EE 309,Microprocessors,Yes
+EN 410,Energy Management,Yes
+EN 668,Fundamentals of Nuclear Power,Yes
+ENT 601,Intellectual Property for Entrepreneurs,Yes
+ENT 602,Technology Venture Creation,Yes
+ENT 603,Introduction to Entrepreneurship,Yes
+ENT 606,Developing a Proof of Concept- Basic,Yes
+ENT 607,Managing Technological Innovation,Yes
+ENT 612,Field Immersion for Researchers and Entrepreneurs,Yes
+ENT 615,Strategy and Leadership for Entrepreneurs,Yes
+ENT 618,Entrepreneurial Financing and Venture Capital,Yes
+ENT 620,AI for Business and Entrepreneurs,Yes
+ENT 622,Entrepreneuring by Leveraging University Ecosystems,Yes
+ENT 625,Branding & Digital Marketing for Entrepreneurs,Yes
+ES 204,Environmental Chemistry,Yes
+ES 306,Environment Systems Modeling,Yes
+ES 458,Environmental Change and Sustainable Development,Yes
+GNR 402,Introduction to Geographic Information Systems,Yes
+GNR 408,Mini Project,Yes
+HS 474,Postmodernism and Philosophy,Yes
+MA 406,General Topology,Yes
+MA 5106,Introduction to Fourier Analysis,Yes
+MG 405,Project Management,Yes
+MG 406,Operations Management,Yes
+MM 218,Process Kinetics and Transport,Yes
+MM 222,Electrochemistry of Materials and its Applications,Yes
+MM 324,Polymer Science and Engineering,Yes
+PH 252,Introduction to Quantum Mechanics,Yes
+PH 352,Introduction to Condensed Matter Physics,Yes
+SC 602,Control of Nonlinear Dynamical Systems,Yes
+SC 607,Optimization,Yes
+SC 617,Adaptive Control Theory,Yes
+SC 645,Intelligent Feedback and Control,Yes
+SC 646,Distributed Optimization and Machine Learning,Yes
+SC 650,High Energy Physics and Systems,Yes
+SC 654,Social learning and herding,Yes
+SC 660,Data-Driven Control and Optimization,Yes
+SI 404,Applied Stochastic Processes,Yes
+SI 527,Introduction to Derivative Pricing,Yes
+SOM 401,Neuro-Operations Management,Yes
+SOM 405,Public Speaking and Storytelling for Executives,Yes
+TD 630,Public Policy: Theory and Practice,Yes

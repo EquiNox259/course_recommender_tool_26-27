@@ -24,7 +24,7 @@ B.Tech.,Aerospace Engineering,N/A,2,Autumn,AE 227,Solid Mechanics,Theory,6
 B.Tech.,Aerospace Engineering,N/A,2,Autumn,AE 229,Introduction to Aerodynamics and Propulsion Laboratory,Lab,3
 B.Tech.,Aerospace Engineering,N/A,2,Autumn,AE 231,Introduction to Aerospace Structures and Control Laboratory,Lab,3
 B.Tech.,Aerospace Engineering,N/A,2,Autumn,AE 308,Control Theory,Theory,6
-B.Tech.,Aerospace Engineering,N/A,2,Autumn,EC 101,Economics,Theory,6
+B.Tech.,Aerospace Engineering,N/A,2,Spring,EC 101,Economics,Theory,6
 B.Tech.,Aerospace Engineering,N/A,2,Autumn,ES 250,Environmental Studies : Science and Engineering,Non-credit,3
 B.Tech.,Aerospace Engineering,N/A,2,Autumn,HS 250,Environmental Studies,Non-credit,3
 B.Tech.,Aerospace Engineering,N/A,2,Spring,AE 233,Control Systems Laboratory,Lab,3
@@ -32,7 +32,7 @@ B.Tech.,Aerospace Engineering,N/A,2,Spring,AE 238,Aerospace Structural Mechanics
 B.Tech.,Aerospace Engineering,N/A,2,Spring,AE 244,Low Speed Aerodynamics,Theory,6
 B.Tech.,Aerospace Engineering,N/A,2,Spring,AE 246,Aircraft Structures Laboratory,Lab,3
 B.Tech.,Aerospace Engineering,N/A,2,Spring,AE 248,AI and Data Science,Theory,6
-B.Tech.,Aerospace Engineering,N/A,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+B.Tech.,Aerospace Engineering,N/A,2,Autumn,DE 250,Design Thinking for Innovation,Theory,6
 B.Tech.,Aerospace Engineering,N/A,2,Spring,PH 111,Introduction to classical Physics,Theory,4
 B.Tech.,Aerospace Engineering,N/A,3,Autumn,AE 339,High Speed Aerodynamics,Theory,6
 B.Tech.,Aerospace Engineering,N/A,3,Autumn,AE 341,Flight Mechanics of Aircrafts and Spacecrafts,Theory,6
@@ -95,14 +95,14 @@ B.Tech.,Civil Engineering,N/A,2,Autumn,CE 207,Hydromechanics,Theory,6
 B.Tech.,Civil Engineering,N/A,2,Autumn,CE 209,Building Materials and Construction,Theory,6
 B.Tech.,Civil Engineering,N/A,2,Autumn,CE 463,Probabilistic and Statistical Methods in Civil Eng,Theory,6
 B.Tech.,Civil Engineering,N/A,2,Autumn,CE 465,Numerical Methods in Civil Engineering,Theory,6
-B.Tech.,Civil Engineering,N/A,2,Autumn,EC 101,Economics,Theory,6
+B.Tech.,Civil Engineering,N/A,2,Spring,EC 101,Economics,Theory,6
 B.Tech.,Civil Engineering,N/A,2,Spring,CE 219,Solid Mechanics Laboratory,Lab,2
 B.Tech.,Civil Engineering,N/A,2,Spring,CE 234,Structural Mechanics,Theory,6
 B.Tech.,Civil Engineering,N/A,2,Spring,CE 236,Soil Mechanics,Theory,6
 B.Tech.,Civil Engineering,N/A,2,Spring,CE 238,Land Surveying: Theory and Practice,Theory,6
 B.Tech.,Civil Engineering,N/A,2,Spring,CE 242,Hydromechanics Laboratory,Lab,2
 B.Tech.,Civil Engineering,N/A,2,Spring,CE 244,Transportation Engineering,Theory,6
-B.Tech.,Civil Engineering,N/A,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+B.Tech.,Civil Engineering,N/A,2,Autumn,DE 250,Design Thinking for Innovation,Theory,6
 B.Tech.,Civil Engineering,N/A,3,Autumn,CE 235,Artificial Intelligence & Data Science,Theory,6
 B.Tech.,Civil Engineering,N/A,3,Autumn,CE 240,Soil Mechanics Laboratory,Lab,2
 B.Tech.,Civil Engineering,N/A,3,Autumn,CE 333,Foundation Engineering,Theory,6
@@ -134,13 +134,13 @@ B.Tech.,Computer Science and Engineering,N/A,2,Autumn,CS 228,Logic for Computer 
 B.Tech.,Computer Science and Engineering,N/A,2,Autumn,CS 230,Digital Logic Design and Computer Architecture,Theory,6
 B.Tech.,Computer Science and Engineering,N/A,2,Autumn,CS 231,Digital Logic and Computer Architecture Lab,Lab,3
 B.Tech.,Computer Science and Engineering,N/A,2,Autumn,CS 293,Data Structures and Algorithms Lab,Lab,3
-B.Tech.,Computer Science and Engineering,N/A,2,Autumn,EC 101,Economics,Theory,6
+B.Tech.,Computer Science and Engineering,N/A,2,Spring,EC 101,Economics,Theory,6
 B.Tech.,Computer Science and Engineering,N/A,2,Spring,CS 217,Artificial Intelligence and Machine Learning,Theory,6
 B.Tech.,Computer Science and Engineering,N/A,2,Spring,CS 218,Design and Analysis of Algorithms,Theory,6
 B.Tech.,Computer Science and Engineering,N/A,2,Spring,CS 219,Operating Systems,Theory,6
 B.Tech.,Computer Science and Engineering,N/A,2,Spring,CS 236,Operating Systems Lab,Lab,3
 B.Tech.,Computer Science and Engineering,N/A,2,Spring,CS 240,Artificial Intelligence and Machine Learning (Lab),Lab,3
-B.Tech.,Computer Science and Engineering,N/A,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+B.Tech.,Computer Science and Engineering,N/A,2,Autumn,DE 250,Design Thinking for Innovation,Theory,6
 B.Tech.,Computer Science and Engineering,N/A,2,Spring,ES 250,Environmental Studies : Science and Engineering,Non-credit,3
 B.Tech.,Computer Science and Engineering,N/A,2,Spring,HS 250,Environmental Studies,Non-credit,3
 B.Tech.,Computer Science and Engineering,N/A,3,Autumn,CS 310,Automata Theory,Theory,6
@@ -209,14 +209,13 @@ B.Tech.,Energy Science and Engineering,N/A,1,Spring,MA 110,Linear Algebra and Di
 B.Tech.,Energy Science and Engineering,N/A,1,Spring,NOCS02,NCC/NSS/NSO,Non-credit,0
 B.Tech.,Energy Science and Engineering,N/A,1,Spring,PH 110,Introduction to Classical and Quantum Physics,Theory,8
 B.Tech.,Energy Science and Engineering,N/A,1,Spring,PH 117,Physics Lab,Lab,3
-B.Tech.,Energy Science and Engineering,N/A,2,Autumn,EC 101,Economics,Theory,6
+B.Tech.,Energy Science and Engineering,N/A,2,Spring,EC 101,Economics,Theory,6
 B.Tech.,Energy Science and Engineering,N/A,2,Autumn,EN 203,Thermodynamics and Energy Conversion,Theory,6
 B.Tech.,Energy Science and Engineering,N/A,2,Autumn,EN 204,Material Science for Energy Applications,Theory,6
 B.Tech.,Energy Science and Engineering,N/A,2,Autumn,EN 213,Electrical Networks and Machines,Theory,6
 B.Tech.,Energy Science and Engineering,N/A,2,Autumn,ES 250,Environmental Studies : Science and Engineering,Non-credit,3
 B.Tech.,Energy Science and Engineering,N/A,2,Autumn,HS 250,Environmental Studies,Non-credit,3
-B.Tech.,Energy Science and Engineering,N/A,2,Autumn,MM 225,AI and Data Science,Theory,6
-B.Tech.,Energy Science and Engineering,N/A,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+B.Tech.,Energy Science and Engineering,N/A,2,Autumn,DE 250,Design Thinking for Innovation,Theory,6
 B.Tech.,Energy Science and Engineering,N/A,2,Spring,EN 220,Reactions for Energy,Theory,6
 B.Tech.,Energy Science and Engineering,N/A,2,Spring,EN 222,Fluid Mechanics and Heat Transfer,Theory,6
 B.Tech.,Energy Science and Engineering,N/A,2,Spring,EN 224,Electrical Networks and Machines Lab,Lab,3
@@ -282,7 +281,6 @@ B.Tech.,Environmental Science and Engineering,N/A,1,Spring,ES 204,Environmental 
 B.Tech.,Environmental Science and Engineering,N/A,1,Spring,MA 110,Linear Algebra and Differential Equations,Theory,8
 B.Tech.,Environmental Science and Engineering,N/A,1,Spring,NOCS02,NCC/NSS/NSO,Non-credit,0
 B.Tech.,Environmental Science and Engineering,N/A,1,Spring,PH 117,Physics Lab,Lab,3
-B.Tech.,Environmental Science and Engineering,N/A,2,Autumn,BB 101,Biology,Theory,6
 B.Tech.,Environmental Science and Engineering,N/A,2,Autumn,EC 101,Economics,Theory,6
 B.Tech.,Environmental Science and Engineering,N/A,2,Autumn,ES 201,Applied Environmental Microbiology and Ecology,Theory,6
 B.Tech.,Environmental Science and Engineering,N/A,2,Autumn,ES 225,Artificial Intelligence & Data Science,Theory,6
@@ -323,9 +321,10 @@ B.Tech.,Mechanical Engineering,N/A,2,Autumn,EC 101,Economics,Theory,6
 B.Tech.,Mechanical Engineering,N/A,2,Autumn,ES 250,Environmental Studies : Science and Engineering,Non-credit,3
 B.Tech.,Mechanical Engineering,N/A,2,Autumn,HS 250,Environmental Studies,Non-credit,3
 B.Tech.,Mechanical Engineering,N/A,2,Autumn,ME 209,Thermodynamics,Theory,6
-B.Tech.,Mechanical Engineering,N/A,2,Autumn,ME 218,Solid Mechanics Lab,Lab,3
+B.Tech.,Mechanical Engineering,N/A,2,Spring,ME 218,Solid Mechanics Lab,Lab,3
 B.Tech.,Mechanical Engineering,N/A,2,Autumn,ME 221,Structural Materials,Theory,6
 B.Tech.,Mechanical Engineering,N/A,2,Autumn,ME 223,Solid Mechanics and Strength of Materials,Theory,6
+B.Tech.,Mechanical Engineering,N/A,2,Autumn,ME 225,Numerical Analysis,Theory,6
 B.Tech.,Mechanical Engineering,N/A,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
 B.Tech.,Mechanical Engineering,N/A,2,Spring,ME 213,Manufacturing Practice Lab,Lab,3
 B.Tech.,Mechanical Engineering,N/A,2,Spring,ME 219,Fluid Mechanics,Theory,6
@@ -344,7 +343,6 @@ B.Tech.,Mechanical Engineering,N/A,3,Spring,ME 312,Operations Modeling and Analy
 B.Tech.,Mechanical Engineering,N/A,3,Spring,ME 318,Machine Design Laboratory,Lab,3
 B.Tech.,Mechanical Engineering,N/A,3,Spring,ME 372,Heat Transfer and Metrology Lab,Lab,3
 B.Tech.,Mechanical Engineering,N/A,3,Spring,ME 441,Applied Thermodynamics Lab,Lab,3
-B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Autumn,BB 101,Biology,Theory,6
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Autumn,CH 105,Organic & Inorganic Chemistry,Theory,4
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Autumn,CH 107,Physical Chemistry,Theory,4
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Autumn,CH 111,Chemistry,Theory,8
@@ -361,17 +359,17 @@ B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Autumn,PH 107,Quan
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Autumn,PH 117,Physics Lab,Lab,3
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Spring,CH 117,Chemistry Lab,Lab,3
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Spring,MA 110,Linear Algebra and Differential Equations,Theory,8
-B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Spring,MM 105,It’s a materials world!,Theory,6
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Spring,MM 105,It's a materials world!,Theory,6
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Spring,MS 101,Makerspace,Lab,8
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Spring,NOCS02,NCC/NSS/NSO,Non-credit,0
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,1,Spring,PH 110,Introduction to Classical and Quantum Physics,Theory,8
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Autumn,BB 101,Biology,Theory,6
-B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Autumn,EC 101,Economics,Theory,6
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Spring,EC 101,Economics,Theory,6
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Autumn,MM 219,Structure of Materials,Theory,6
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Autumn,MM 221,Sensors and Measurements Lab,Lab,4
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Autumn,MM 223,Thermodynamics of Materials,Theory,6
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Autumn,MM 225,AI and Data Science,Theory,6
-B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Autumn,DE 250,Design Thinking for Innovation,Theory,6
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Spring,ES 250,Environmental Studies : Science and Engineering,Non-credit,3
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Spring,HS 250,Environmental Studies,Non-credit,3
 B.Tech.,Metallurgical Engineering and Materials Science,N/A,2,Spring,MM 210,Numerical Methods for Materials Engineers,Theory,6
@@ -410,7 +408,7 @@ B.S.,Chemistry,N/A,2,Autumn,CH 219,Inorganic Chemistry Lab-I,Lab,2
 B.S.,Chemistry,N/A,2,Autumn,CH 225,Data Analysis for Chemists,Theory,6
 B.S.,Chemistry,N/A,2,Autumn,CH 231,Organic Chemistry Lab I,Lab,2
 B.S.,Chemistry,N/A,2,Autumn,CL 205,AI and Data Science,Theory,6
-B.S.,Chemistry,N/A,2,Autumn,EC 101,Economics,Theory,6
+B.S.,Chemistry,N/A,2,Spring,EC 101,Economics,Theory,6
 B.S.,Chemistry,N/A,2,Autumn,ES 250,Environmental Studies : Science and Engineering,Non-credit,3
 B.S.,Chemistry,N/A,2,Autumn,HS 250,Environmental Studies,Non-credit,3
 B.S.,Chemistry,N/A,2,Spring,CH 202,Transition Metal Chemistry,Theory,6
@@ -418,7 +416,7 @@ B.S.,Chemistry,N/A,2,Spring,CH 216,Thermodynamics and Chemical Kinetics,Theory,6
 B.S.,Chemistry,N/A,2,Spring,CH 226,Inorganic Chemistry Lab-II,Lab,3
 B.S.,Chemistry,N/A,2,Spring,CH 228,Organic Chemistry Lab II,Lab,3
 B.S.,Chemistry,N/A,2,Spring,CH 230,Physical Chemistry Lab I,Lab,2
-B.S.,Chemistry,N/A,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+B.S.,Chemistry,N/A,2,Autumn,DE 250,Design Thinking for Innovation,Theory,6
 B.S.,Chemistry,N/A,2,Spring,MA 110,Linear Algebra and Differential Equations,Theory,8
 B.S.,Chemistry,N/A,3,Autumn,CH 301,Co-ordination Chemistry and Magnetic Properties,Theory,6
 B.S.,Chemistry,N/A,3,Autumn,CH 305,Chemistry of Functional Groups,Theory,6
@@ -506,9 +504,195 @@ Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Pr
 Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,1,Autumn,MA 111,Calculus II,Theory,4
 Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,1,Autumn,NOCS01,NCC/NSS/NSO,Non-credit,0
 Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,1,Autumn,PH 107,Quantum Physics and Application,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Autumn,EE 204,Analog Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Autumn,EE 214,Digital Circuits Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Autumn,EE 224,Digital Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Autumn,EE 229,Signal Processing – I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Autumn,EE 240,Power Engineering Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Autumn,EE 325,Probability and Random Processes,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Spring,EE 207,Electronic Devices & Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Spring,EE 230,Analog Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Spring,EE 238,Power Engineering - II,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Spring,EE 302,Control Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Spring,EE 309,Microprocessors,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,2,Spring,EE 337,Microprocessors Laboratory,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Autumn,EE 236,Electronic Devices Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Autumn,EE 301,Electromagnetic Waves,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Autumn,EE 324,Control Systems Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Autumn,EE 340,Communications Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Autumn,EE 341,Communication Systems - I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Autumn,EE 353,Introduction to Data Science and Machine Learning,Theory,6
 Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Spring,EE 338,Digital Signal Processing,Theory,6
 Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Spring,EE 344,Electronic Design Lab,Lab,6
 Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Communication & Signal Processing,3,Spring,EE 350,Technical Communication,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,1,Autumn,CH 105,Organic & Inorganic Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,1,Autumn,CH 107,Physical Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,1,Autumn,CS 101,Computer Programming and Utilization,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,1,Autumn,EE 113,Introduction to Electrical Engineering Practice,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,1,Autumn,MA 109,Calculus I,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,1,Autumn,MA 111,Calculus II,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,1,Autumn,NOCS01,NCC/NSS/NSO,Non-credit,0
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,1,Autumn,PH 107,Quantum Physics and Application,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Autumn,EE 204,Analog Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Autumn,EE 214,Digital Circuits Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Autumn,EE 224,Digital Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Autumn,EE 229,Signal Processing – I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Autumn,EE 240,Power Engineering Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Autumn,EE 325,Probability and Random Processes,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Spring,EE 207,Electronic Devices & Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Spring,EE 230,Analog Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Spring,EE 238,Power Engineering - II,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Spring,EE 302,Control Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Spring,EE 309,Microprocessors,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,2,Spring,EE 337,Microprocessors Laboratory,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Autumn,EE 236,Electronic Devices Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Autumn,EE 301,Electromagnetic Waves,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Autumn,EE 324,Control Systems Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Autumn,EE 340,Communications Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Autumn,EE 341,Communication Systems - I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Autumn,EE 353,Introduction to Data Science and Machine Learning,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Spring,EE 613,Nonlinear Dynamical Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Spring,EE 344,Electronic Design Lab,Lab,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,3,Spring,EE 350,Technical Communication,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,4,Autumn,EE 635,Applied Linear Algebra,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,4,Autumn,EE 640,Multivariable Control Systems,Lab,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,4,Autumn,ES 250,Environmental Studies : Science and Engineering,Theory,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,4,Autumn,HS 250,Environmental Studies,Theory,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,4,Spring,EE 622,Optimal Control Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,4,Spring,EE 636,Matrix Computations,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Control Computing,4,Spring,EE 615,Control and Computing Laboratory,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,1,Autumn,CH 105,Organic & Inorganic Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,1,Autumn,CH 107,Physical Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,1,Autumn,CS 101,Computer Programming and Utilization,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,1,Autumn,EE 113,Introduction to Electrical Engineering Practice,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,1,Autumn,MA 109,Calculus I,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,1,Autumn,MA 111,Calculus II,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,1,Autumn,NOCS01,NCC/NSS/NSO,Non-credit,0
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,1,Autumn,PH 107,Quantum Physics and Application,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Autumn,EE 204,Analog Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Autumn,EE 214,Digital Circuits Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Autumn,EE 224,Digital Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Autumn,EE 229,Signal Processing – I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Autumn,EE 240,Power Engineering Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Autumn,EE 325,Probability and Random Processes,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Spring,EE 207,Electronic Devices & Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Spring,EE 230,Analog Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Spring,EE 238,Power Engineering - II,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Spring,EE 302,Control Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Spring,EE 309,Microprocessors,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,2,Spring,EE 337,Microprocessors Laboratory,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,3,Autumn,EE 236,Electronic Devices Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,3,Autumn,EE 301,Electromagnetic Waves,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,3,Autumn,EE 324,Control Systems Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,3,Autumn,EE 340,Communications Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,3,Autumn,EE 341,Communication Systems - I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,3,Autumn,EE 353,Introduction to Data Science and Machine Learning,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,3,Spring,EE 344,Electronic Design Lab,Lab,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,3,Spring,EE 350,Technical Communication,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,4,Autumn,EE 653,Power Electronics-1,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,4,Autumn,EE 673,Power Systems and Power Electronics -1,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,4,Autumn,EE 657,Electric Devices -1,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,4,Autumn,EE 6105,Power System Modeling and Control,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,4,Autumn,ES 250,Environment Studies : Science and Engineering,Theory,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Power Electronics and Power Systems,4,Autumn,HS 250,Environment Studies,Theory,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,1,Autumn,CH 105,Organic & Inorganic Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,1,Autumn,CH 107,Physical Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,1,Autumn,CS 101,Computer Programming and Utilization,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,1,Autumn,EE 113,Introduction to Electrical Engineering Practice,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,1,Autumn,MA 109,Calculus I,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,1,Autumn,MA 111,Calculus II,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,1,Autumn,NOCS01,NCC/NSS/NSO,Non-credit,0
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,1,Autumn,PH 107,Quantum Physics and Application,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Autumn,EE 204,Analog Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Autumn,EE 214,Digital Circuits Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Autumn,EE 224,Digital Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Autumn,EE 229,Signal Processing – I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Autumn,EE 240,Power Engineering Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Autumn,EE 325,Probability and Random Processes,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Spring,EE 207,Electronic Devices & Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Spring,EE 230,Analog Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Spring,EE 238,Power Engineering - II,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Spring,EE 302,Control Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Spring,EE 309,Microprocessors,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,2,Spring,EE 337,Microprocessors Laboratory,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Autumn,EE 236,Electronic Devices Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Autumn,EE 301,Electromagnetic Waves,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Autumn,EE 324,Control Systems Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Autumn,EE 340,Communications Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Autumn,EE 341,Communication Systems - I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Autumn,EE 353,Introduction to Data Science and Machine Learning,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Spring,EE 338,Digital Signal Processing,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Spring,EE 344,Electronic Design Lab,Lab,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Electronic Systems,3,Spring,EE 350,Technical Communication,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,1,Autumn,CH 105,Organic & Inorganic Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,1,Autumn,CH 107,Physical Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,1,Autumn,CS 101,Computer Programming and Utilization,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,1,Autumn,EE 113,Introduction to Electrical Engineering Practice,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,1,Autumn,MA 109,Calculus I,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,1,Autumn,MA 111,Calculus II,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,1,Autumn,NOCS01,NCC/NSS/NSO,Non-credit,0
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,1,Autumn,PH 107,Quantum Physics and Application,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Autumn,EE 204,Analog Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Autumn,EE 214,Digital Circuits Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Autumn,EE 224,Digital Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Autumn,EE 229,Signal Processing – I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Autumn,EE 240,Power Engineering Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Autumn,EE 325,Probability and Random Processes,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Spring,EE 207,Electronic Devices & Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Spring,EE 230,Analog Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Spring,EE 238,Power Engineering - II,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Spring,EE 302,Control Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Spring,EE 309,Microprocessors,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,2,Spring,EE 337,Microprocessors Laboratory,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Autumn,EE 236,Electronic Devices Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Autumn,EE 301,Electromagnetic Waves,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Autumn,EE 324,Control Systems Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Autumn,EE 340,Communications Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Autumn,EE 341,Communication Systems - I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Autumn,EE 353,Introduction to Data Science and Machine Learning,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Spring,EE 338,Digital Signal Processing,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Spring,EE 344,Electronic Design Lab,Lab,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Integrated Circuits & Systems,3,Spring,EE 350,Technical Communication,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,1,Autumn,CH 105,Organic & Inorganic Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,1,Autumn,CH 107,Physical Chemistry,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,1,Autumn,CS 101,Computer Programming and Utilization,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,1,Autumn,EE 113,Introduction to Electrical Engineering Practice,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,1,Autumn,MA 109,Calculus I,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,1,Autumn,MA 111,Calculus II,Theory,4
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,1,Autumn,NOCS01,NCC/NSS/NSO,Non-credit,0
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,1,Autumn,PH 107,Quantum Physics and Application,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Autumn,EE 204,Analog Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Autumn,EE 214,Digital Circuits Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Autumn,EE 224,Digital Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Autumn,EE 229,Signal Processing – I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Autumn,EE 240,Power Engineering Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Autumn,EE 325,Probability and Random Processes,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Spring,DE 250,Design Thinking for Innovation,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Spring,EE 207,Electronic Devices & Circuits,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Spring,EE 230,Analog Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Spring,EE 238,Power Engineering - II,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Spring,EE 302,Control Systems,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Spring,EE 309,Microprocessors,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,2,Spring,EE 337,Microprocessors Laboratory,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Autumn,EE 236,Electronic Devices Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Autumn,EE 301,Electromagnetic Waves,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Autumn,EE 324,Control Systems Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Autumn,EE 340,Communications Lab,Lab,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Autumn,EE 341,Communication Systems - I,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Autumn,EE 353,Introduction to Data Science and Machine Learning,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Spring,EE 344,Electronic Design Lab,Lab,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Spring,EE 350,Technical Communication,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,3,Spring,EE 620,Physics of Transistors,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,4,Autumn,EE 669,VLSI Technology,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,4,Autumn,EE 735,Microelectronics Simulation Lab,Theory,6
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,4,Autumn,ES 250,Environment Studies : Science and Engineering,Theory,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,4,Autumn,HS 250,Environment Studies,Theory,3
+Dual Degree (B.Tech. + M.Tech.),Electrical Engineering,Solid State Devices,4,Spring,EE 672,Microelectronics Technology Lab,Theory,6
 B.Tech.,Industrial Engineering and Operations Research,N/A,1,Autumn,BB 101,Biology,Theory,6
 B.Tech.,Industrial Engineering and Operations Research,N/A,1,Autumn,CH 117,Chemistry Lab,Lab,3
 B.Tech.,Industrial Engineering and Operations Research,N/A,1,Autumn,IE 101,Introduction to IE and OR,Theory,6
@@ -520,9 +704,10 @@ B.Tech.,Industrial Engineering and Operations Research,N/A,1,Spring,IE 102,Proba
 B.Tech.,Industrial Engineering and Operations Research,N/A,1,Spring,MA 110,Linear Algebra and Differential Equations,Theory,8
 B.Tech.,Industrial Engineering and Operations Research,N/A,1,Spring,NOCS02,NCC/NSS/NSO,Non-credit,0
 B.Tech.,Industrial Engineering and Operations Research,N/A,1,Spring,PH 117,Physics Lab,Lab,3
-B.Tech.,Industrial Engineering and Operations Research,N/A,2,Autumn,EC 101,Economics,Theory,6
-B.Tech.,Industrial Engineering and Operations Research,N/A,2,Autumn,ES 250,Environmental Studies : Science and Engineering,Non-credit,3
-B.Tech.,Industrial Engineering and Operations Research,N/A,2,Autumn,HS 250,Environmental Studies,Non-credit,3
+B.Tech.,Industrial Engineering and Operations Research,N/A,2,Spring,EC 101,Economics,Theory,6
+B.Tech.,Industrial Engineering and Operations Research,N/A,2,Autumn,DE 250,Economics,Theory,6
+B.Tech.,Industrial Engineering and Operations Research,N/A,2,Spring,ES 250,Environmental Studies : Science and Engineering,Non-credit,3
+B.Tech.,Industrial Engineering and Operations Research,N/A,2,Spring,HS 250,Environmental Studies,Non-credit,3
 B.Tech.,Industrial Engineering and Operations Research,N/A,2,Autumn,IE 203,Data Structures and Algorithms,Theory,6
 B.Tech.,Industrial Engineering and Operations Research,N/A,2,Autumn,IE 205,Industrial Engineering Lab,Lab,3
 B.Tech.,Industrial Engineering and Operations Research,N/A,2,Autumn,IE 207,Industrial Systems,Theory,6
@@ -534,3 +719,16 @@ B.Tech.,Industrial Engineering and Operations Research,N/A,2,Spring,IE 204,Feedb
 B.Tech.,Industrial Engineering and Operations Research,N/A,2,Spring,IE 206,Introduction to Artificial Intelligence and Machine Learning,Theory,6
 B.Tech.,Industrial Engineering and Operations Research,N/A,2,Spring,IE 208,Nonlinear and Discrete Optimization,Theory,6
 B.Tech.,Industrial Engineering and Operations Research,N/A,2,Spring,IE 210,Optimization Modeling LAB,Lab,3
+B.Tech.,Industrial Engineering and Operations Research,N/A,3,Autumn,IE 301,Operations Analysis,Theory,6
+B.Tech.,Industrial Engineering and Operations Research,N/A,3,Autumn,IE 303,Simulation,Theory,6
+B.Tech.,Industrial Engineering and Operations Research,N/A,3,Autumn,IE 305,Simulation Lab,Lab,3
+B.Tech.,Industrial Engineering and Operations Research,N/A,3,Autumn,IE 307,Stochastic Processes & Queuing Systems,Theory,6
+B.Tech.,Industrial Engineering and Operations Research,N/A,3,Spring,IE 302,Logistics and Supply Chains,Theory,6
+B.Tech.,Industrial Engineering and Operations Research,N/A,3,Spring,IE 304,Risk and Uncertainty,Theory,6
+B.S.,Applied Geophysics,N/A,1,Autumn,CH 111,Chemistry,Theory,8
+B.S.,Applied Geophysics,N/A,1,Autumn,CH 117,Chemistry,Lab,3
+B.S.,Applied Geophysics,N/A,1,Autumn,GP 101,Solid-Earth Geophysics,Theory,6
+B.S.,Applied Geophysics,N/A,1,Autumn,MA 105,Calculus,Theory,8
+B.S.,Applied Geophysics,N/A,1,Autumn,MS 101,Makerspace,Theory,8
+B.S.,Applied Geophysics,N/A,1,Autumn,NOCS01,NCC/NSS/NSO,Non-credit,0
+B.S.,Applied Geophysics,N/A,1,Autumn,GC 101,Gender in the workplace,Non-credit,0
