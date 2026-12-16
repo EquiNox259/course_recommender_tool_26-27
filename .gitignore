@@ -36,3 +36,6 @@ gsheets_service_account.json
 # Local Violations & Usage Database
 backend/dataset/violations_local.json
 backend/dataset/usage_local.json
+
+# Backup Versions
+_pre_spring_backup_2026-12-14
