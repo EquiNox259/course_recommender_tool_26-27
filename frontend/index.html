@@ -147,7 +147,7 @@
 
       <div id="core-slots-section" style="display:none; margin-bottom:20px; padding:12px 14px; border:1px dashed var(--bc); border-radius:8px; background:var(--bg2, transparent);">
         <div style="font-size:12px; font-weight:600; color:var(--tp); margin-bottom:4px;">
-          Section / Lab Slot (Optional — for accurate clash checks)
+          Section / Lab Slot (For accurate clash checks)
         </div>
         <div style="font-size:11.5px; color:var(--ts); margin-bottom:10px;">
           These core courses have multiple section/lab timings. Pick yours if known, or leave as "Not sure" (clashes are then checked against all of a course's possible slots).
@@ -580,7 +580,7 @@ async function loadCoreSlotOptions() {
       lbl.style.fontSize = '12px';
       lbl.style.fontWeight = '500';
       lbl.style.color = 'var(--tp)';
-      lbl.textContent = `${c.code} — ${c.name}`;
+      lbl.textContent = `${c.code} : ${c.name}`;
 
       const sel = document.createElement('select');
       sel.dataset.codeKey = c.code_key;
@@ -593,7 +593,7 @@ async function loadCoreSlotOptions() {
 
       const optDefault = document.createElement('option');
       optDefault.value = '';
-      optDefault.textContent = 'Not sure / Check against all slots';
+      optDefault.textContent = 'Not sure';
       sel.appendChild(optDefault);
 
       const savedVal = saved[c.code_key] ? JSON.stringify(saved[c.code_key]) : '';
@@ -1219,6 +1219,7 @@ function buildEntry(c, section, isMinorMode, isLast) {
   if (section === 'tsc' && c.clashing_with) {
     html += `<div class="entry-clash-msg">&#9203;&nbsp;Time slot clashes with <span class="clash-courses">${esc((c.clashing_with||[]).join(', '))}</span></div>`;
   }
+  /* Scores are not shown in Minor mode */
   const scores = [];
 
   if ((c.norm_rrf || 0) > 0) {
@@ -1243,7 +1244,7 @@ function buildEntry(c, section, isMinorMode, isLast) {
     );
   }
 
-  if (scores.length > 0) {
+  if (!isMinorMode && scores.length > 0) {
     html += `<div class="score">${scores.join("")}</div>`;
   }
 
