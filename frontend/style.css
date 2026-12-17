@@ -2069,6 +2069,58 @@ body.is-guest #feedback-section { display: none !important; }
   .guest-note { font-size: 12.5px; padding: 10px 12px; }
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   First-login guided tour (spotlight + one pointer arrow per step)
+   ══════════════════════════════════════════════════════════════════ */
+.tour-shield {            /* swallows clicks so the page underneath can't be used mid-tour */
+  position: fixed; inset: 0; z-index: 10050; background: transparent;
+}
+.tour-spot {              /* the cut-out: its giant shadow forms the translucent backdrop */
+  position: fixed; z-index: 10051; pointer-events: none; border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(10, 14, 22, 0.62), 0 0 0 2px rgba(255, 255, 255, 0.9);
+  transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease;
+}
+.tour-spot.tour-spot-none { box-shadow: 0 0 0 9999px rgba(10, 14, 22, 0.62); border-radius: 0; }
+.tour-pop {
+  position: fixed; z-index: 10052; box-sizing: border-box;
+  width: min(340px, calc(100vw - 24px));
+  background: var(--pc); color: var(--tp);
+  border: 1px solid var(--bc); border-radius: 12px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+  padding: 16px 18px 14px; font-family: var(--font-body);
+}
+.tour-pop h3 {
+  margin: 0 0 6px; font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--tp);
+}
+.tour-pop p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--ts); }
+.tour-foot  { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tour-count { font-size: 12px; color: var(--ts); }
+.tour-btns  { display: flex; align-items: center; gap: 8px; }
+.tour-btn {
+  font-family: var(--font-body); font-size: 13.5px; font-weight: 500; cursor: pointer;
+  border-radius: 8px; padding: 7px 14px; border: 1px solid var(--bc);
+  background: transparent; color: var(--tp);
+}
+.tour-btn:hover { background: var(--ph); }
+.tour-btn.tour-next { background: var(--gr); color: var(--bt); border-color: var(--gr); }
+.tour-btn.tour-next:hover { filter: brightness(1.08); background: var(--gr); }
+.tour-btn:focus-visible { outline: 2px solid var(--gr); outline-offset: 2px; }
+.tour-skip {
+  background: none; border: none; padding: 4px 2px; cursor: pointer;
+  font-family: var(--font-body); font-size: 12.5px; color: var(--ts); text-decoration: underline;
+}
+.tour-skip:hover { color: var(--tp); }
+.tour-arrow {             /* rotated square; two of its borders form the pointer */
+  position: absolute; width: 16px; height: 16px; background: var(--pc);
+  border: 1px solid var(--bc); transform: rotate(45deg);
+}
+.tour-pop.tour-below .tour-arrow { top: -9px;    border-right: 0; border-bottom: 0; animation: tourNudgeDown 1.2s ease-in-out infinite; }
+.tour-pop.tour-above .tour-arrow { bottom: -9px; border-left: 0;  border-top: 0;    animation: tourNudgeUp 1.2s ease-in-out infinite; }
+.tour-pop.tour-mid   .tour-arrow { display: none; }
+@keyframes tourNudgeDown { 0%, 100% { margin-top: 0; }    50% { margin-top: -3px; } }
+@keyframes tourNudgeUp   { 0%, 100% { margin-bottom: 0; } 50% { margin-bottom: -3px; } }
 @media (prefers-reduced-motion: reduce) {
   .guest-note { animation: none; }
+  .tour-spot  { transition: none; }
+  .tour-arrow { animation: none !important; }
 }

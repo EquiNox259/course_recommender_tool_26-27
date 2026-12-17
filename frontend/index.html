@@ -154,7 +154,7 @@
           <option>Energy Science and Engineering</option>
           <option>Engineering Physics</option>
           <option>Environmental Science and Engineering</option>
-          <option>Humanities &amp; Social Science</option>
+          <option>Humanities and Social Sciences</option>
           <option>Industrial Engineering and Operations Research</option>
           <option>Mathematics</option>
           <option>Mechanical Engineering</option>
@@ -165,10 +165,10 @@
 
       <div id="core-slots-section" style="display:none; margin-bottom:20px; padding:12px 14px; border:1px dashed var(--bc); border-radius:8px; background:var(--bg2, transparent);">
         <div style="font-size:12px; font-weight:600; color:var(--tp); margin-bottom:4px;">
-          Section / Lab Slot (Optional — for accurate clash checks)
+          Section / Lab Slot (For accurate clash checks)
         </div>
         <div style="font-size:11.5px; color:var(--ts); margin-bottom:10px;">
-          These core courses have multiple section/lab timings. Pick yours if known, or leave as "Not sure".
+          These core courses have multiple section/lab timings. Pick yours if known, or leave as "Not sure" (clashes are then checked against all of a course's possible slots).
         </div>
         <div id="core-slots-list" style="display:grid; gap:10px;"></div>
       </div>
@@ -455,6 +455,7 @@ try {
         }
         document.getElementById('profile-id-label').textContent = 'Student Profile: ' + data.student_id;
         showOnly('section-profile');
+        maybeStartTour();
     } else {
         _otpToken = data.otp_token;
         document.getElementById('otp-sent-msg').innerHTML =
@@ -562,6 +563,7 @@ async function doVerifyOtp() {
     }
     document.getElementById('profile-id-label').textContent = 'Student Profile: ' + data.student_id;
     showOnly('section-profile');
+    maybeStartTour();
   } catch(e) {
     errEl.textContent = '⚠ ' + e.message;
     errEl.style.display = '';
@@ -687,7 +689,7 @@ async function loadCoreSlotOptions() {
       lbl.style.fontSize = '12px';
       lbl.style.fontWeight = '500';
       lbl.style.color = 'var(--tp)';
-      lbl.textContent = `${c.code} — ${c.name}`;
+      lbl.textContent = `${c.code} : ${c.name}`;
 
       const sel = document.createElement('select');
       sel.dataset.codeKey = c.code_key;
@@ -700,7 +702,7 @@ async function loadCoreSlotOptions() {
 
       const optDefault = document.createElement('option');
       optDefault.value = '';
-      optDefault.textContent = 'Not sure / Skip clash check';
+      optDefault.textContent = 'Not sure';
       sel.appendChild(optDefault);
 
       const savedVal = saved[c.code_key] ? JSON.stringify(saved[c.code_key]) : '';
@@ -837,6 +839,7 @@ async function doSignOut() {
   document.getElementById('core-slots-section').style.display = 'none';
   document.getElementById('core-slots-list').innerHTML = '';
   _lastRecommendResponse = null;
+  _tourChecked = false;
   
 
   showOnly('section-send-otp');
@@ -1144,7 +1147,38 @@ function esc(s) {
 }
 
 function cleanSlot(s)       { return String(s||'N/A').replace(/\r\n|\r/g,'\n'); }
-function cleanInstructor(s) { return String(s||'N/A').replace(/\r\n|\r|\n/g,', '); }
+// "A (Assistant); B (Instructor); C (C)" -> { instructors: ['B'], coordinators: ['C'], assistants: ['A'] }
+// "(C)" is the ASC tag for a course Coordinator.
+function splitStaff(s) {
+  var inst = [], coord = [], asst = [];
+  String(s || '').split(/;|\r\n|\r|\n/).forEach(function (p) {
+    p = p.trim();
+    if (!p || p === '-' || /^(nan|n\/a|none)$/i.test(p)) return;
+    var role = 'i', m;
+    if ((m = p.match(/^(.*?)\s*\(Assistants?\)$/i))) { role = 'a'; p = m[1]; }
+    else if ((m = p.match(/^(.*?)\s*\((?:C|Coordinators?)\)$/i))) { role = 'c'; p = m[1]; }
+    else { p = p.replace(/\s*\(Instructor\)/gi, ''); }
+    p = p.replace(/^[-\u2013\s]+/, '').trim();            // stray leading "- " in the data
+    if (!p) return;
+    (role === 'a' ? asst : role === 'c' ? coord : inst).push(p);
+  });
+  return { instructors: inst, coordinators: coord, assistants: asst };
+}
+// Name(s) shown after the division in the dropdown: instructors, else coordinators.
+function cleanInstructor(s) { var st = splitStaff(s); return st.instructors.join(', ') || st.coordinators.join(', ') || 'N/A'; }
+function cleanAssistants(s) { return splitStaff(s).assistants.join(', '); }
+// One line per role that is present: Instructor / Coordinator / Assistant (plural when several).
+function staffHtml(s) {
+  var st = splitStaff(s), rows = [];
+  function row(label, names, plural) {
+    if (names.length) rows.push('<strong>' + label + (plural && names.length > 1 ? 's' : '') + '</strong>&nbsp;:&nbsp;' + esc(names.join(', ')));
+  }
+  row('Instructor', st.instructors, false);
+  row('Coordinator', st.coordinators, true);
+  row('Assistant', st.assistants, true);
+  if (!rows.length) rows.push('<strong>Instructor</strong>&nbsp;:&nbsp;N/A');
+  return rows.join('<br>');
+}
 
 function buildEntry(c, section, isMinorMode, isLast) {
   const el = document.createElement('div');
@@ -1203,8 +1237,8 @@ function buildEntry(c, section, isMinorMode, isLast) {
   if ((c.divisions || []).length > 1) {
     html += `<div class="entry-div-wrap"><select class="div-select" onclick="event.stopPropagation()" onchange="switchDivision(this)">`;
     (c.divisions || []).forEach((d, i) => {
-      const instrSuffix = (d.division && !d.is_minor) ? ` — ${esc(d.instructor)}` : '';
-      html += `<option value="${i}"${i === (c.default_idx || 0) ? ' selected' : ''} data-slot-num="${esc(d.slot_num||'N/A')}" data-instructor="${esc(d.instructor)}" data-is-minor="${d.is_minor?'true':'false'}">${esc(d.label)}${instrSuffix}</option>`;
+      const instrSuffix = (d.division && !d.is_minor) ? ` — ${esc(cleanInstructor(d.instructor))}` : '';
+      html += `<option value="${i}"${i === (c.default_idx || 0) ? ' selected' : ''} data-slot-num="${esc(d.slot_num||'N/A')}" data-instructor="${esc(cleanInstructor(d.instructor))}" data-is-minor="${d.is_minor?'true':'false'}">${esc(d.label)}${instrSuffix}</option>`;
     });
     html += `</select></div>`;
   }
@@ -1213,7 +1247,7 @@ function buildEntry(c, section, isMinorMode, isLast) {
   const shownDiv = (c.divisions || []).length ? defDivObj : c;
   html += `<div class="entry-meta">
     <strong>Slot</strong>&nbsp;:&nbsp;<span class="div-slot">${esc(cleanSlot(shownDiv.slot || c.slot))}</span><br>
-    <strong>Instructor</strong>&nbsp;:&nbsp;<span class="div-instructor">${esc(cleanInstructor(shownDiv.instructor || c.instructor))}</span>
+    <span class="div-staff">${staffHtml(shownDiv.instructor || c.instructor)}</span>
   </div>`;
 
   /* ── equiv ── */
@@ -1249,8 +1283,17 @@ function buildEntry(c, section, isMinorMode, isLast) {
 
   /* ── high-demand course notice ── */
   if (c.high_demand) {
-    html += `<div class="minor-msg">
+    html += `<div class="minor-msg static-msg">
       &#9432;&nbsp;This is a <strong>High-Demand</strong> course. It has to be taken during <strong>pre-registration</strong>.
+    </div>`;
+  }
+
+  /* ── half-semester course notice ── */
+  if (c.half_semester !== undefined && c.half_semester !== null) {
+    const _half = c.half_semester === 'first' ? ' (<strong>first half</strong> of the semester)'
+                : c.half_semester === 'second' ? ' (<strong>second half</strong> of the semester)' : '';
+    html += `<div class="minor-msg static-msg">
+      &#9432;&nbsp;This is a <strong>Half-Semester</strong> course${_half}. It runs for only part of the semester, so check the academic calendar for its dates.
     </div>`;
   }
 
@@ -1268,6 +1311,7 @@ function buildEntry(c, section, isMinorMode, isLast) {
   if (section === 'tsc' && c.clashing_with) {
     html += `<div class="entry-clash-msg">&#9203;&nbsp;Time slot clashes with <span class="clash-courses">${esc((c.clashing_with||[]).join(', '))}</span></div>`;
   }
+  /* Scores are not shown in Minor mode */
   const scores = [];
 
   if ((c.norm_rrf || 0) > 0) {
@@ -1296,12 +1340,12 @@ function buildEntry(c, section, isMinorMode, isLast) {
     );
   }
 
-  if (scores.length > 0) {
+  if (!isMinorMode && scores.length > 0) {
     html += `<div class="score">${scores.join("")}</div>`;
   }
 
   /* ── description + grade stats ── */
-  if (c.description) {
+  if (c.description && !/^(nan|none|null)$/i.test(String(c.description).trim())) {
     html += `<div class="entry-desc-wrap"><div class="entry-desc-divider"></div>`;
     if (c.grade_stats) {
       html += buildGradeStats(c.grade_stats);
@@ -1412,7 +1456,8 @@ function switchDivision(sel) {
   var d        = divs[parseInt(sel.value)];
 
   entry.querySelector('.div-slot').textContent       = cleanSlot(d.slot || 'N/A');
-  entry.querySelector('.div-instructor').textContent = cleanInstructor(d.instructor || 'N/A');
+  var staffEl = entry.querySelector('.div-staff');
+  if (staffEl) staffEl.innerHTML = staffHtml(d.instructor || '');
 
   var minorLabel = entry.querySelector('.entry-minor-label');
   if (minorLabel && !minorLabel.dataset.fixed)
@@ -1430,7 +1475,7 @@ function switchDivision(sel) {
     }
   }
 
-  var minorMsg = entry.querySelector('.minor-msg');
+  var minorMsg = entry.querySelector('.minor-msg:not(.static-msg)');
   if (minorMsg) minorMsg.style.display = d.is_minor ? 'block' : 'none';
 
   var equivMsg = entry.querySelector('.entry-equiv-msg');
@@ -1580,6 +1625,164 @@ function restoreSession() {
 
   document.getElementById('profile-id-label').textContent = 'Student Profile: ' + sid;
   showOnly('section-profile');
+  maybeStartTour();
+}
+
+/* ════════════════════════════════════════════════════════════
+   FIRST-LOGIN GUIDED TOUR
+   Shown once per student (tracked server-side in the "Onboarding"
+   worksheet, keyed by student ID). One step per click; every step
+   spotlights an element and points an arrow at it. The Documentation
+   step only points at the link — it never navigates away.
+   ════════════════════════════════════════════════════════════ */
+const TOUR_STEPS = [
+  { target: null,
+    title: 'Welcome to Course Recommender',
+    text:  'A 30-second tour of the tips that get you the best results. Click Next to continue, or Skip to jump straight in.' },
+  { target: '#interest',
+    title: 'Say what you are looking for',
+    text:  'Describe topics, skills or goals in plain words, e.g. “machine learning for healthcare”. Leave it blank and you get trending courses instead.' },
+  { target: '#helper-tips',
+    title: 'Combine filters for better results',
+    text:  'One query can mix a topic with a department, a minor, grading, popularity or an exclusion. Use these examples as templates and adapt them.' },
+  { target: '#submit-btn',
+    title: 'Generate your recommendations',
+    text:  'Each course is checked for eligibility against your profile, and time-slot clashes with your core courses are flagged.' },
+  { target: '#favs-note',
+    title: 'Save courses with the star',
+    text:  'Tap the star on any course card to save it. Clashes are checked against your favourites as well as your core courses.' },
+  { target: '#nav-favs-link',
+    title: 'Your Favourites, anytime',
+    text:  'Open Favourites from the top bar whenever you want to review the eligibility and clashes of the courses you saved.' },
+  { target: 'a.nav-docs-link[href="/documentation"]',
+    title: 'Everything in detail lives in Documentation',
+    text:  'It explains how recommendations, eligibility checks and filters work, and covers more than these tips. It will not open now; visit it whenever you like.' }
+];
+
+let _tourChecked = false;
+let _tour = null;
+
+async function maybeStartTour() {
+  if (_tourChecked || !_authToken || _isGuest) return;
+  _tourChecked = true;                       // at most one check per page load
+  try {
+    const st = await api('/api/onboarding/status', {});
+    if (st && st.tour_seen === false) setTimeout(startTour, 700);  // let the profile card finish animating in
+  } catch (e) { /* the tour must never get in the way of the app */ }
+}
+
+function startTour() {
+  if (_tour) return;
+  const prof = document.getElementById('section-profile');
+  if (!prof || prof.style.display === 'none') return;     // e.g. signed out meanwhile
+
+  const steps = TOUR_STEPS.filter(s => {
+    if (!s.target) return true;
+    const el = document.querySelector(s.target);
+    const r  = el && el.getBoundingClientRect();
+    return r && r.width > 0 && r.height > 0;               // skip anything not on screen (e.g. hidden on mobile)
+  });
+  if (!steps.length) return;
+
+  const shield = document.createElement('div'); shield.className = 'tour-shield';
+  const spot   = document.createElement('div'); spot.className   = 'tour-spot';
+  const pop    = document.createElement('div'); pop.className    = 'tour-pop';
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true');
+  pop.setAttribute('aria-labelledby', 'tour-title'); pop.setAttribute('aria-describedby', 'tour-text');
+  pop.innerHTML =
+    '<div class="tour-arrow"></div>' +
+    '<h3 id="tour-title"></h3><p id="tour-text"></p>' +
+    '<div class="tour-foot"><span class="tour-count"></span>' +
+    '<div class="tour-btns"><button type="button" class="tour-skip">Skip tour</button>' +
+    '<button type="button" class="tour-btn tour-back">Back</button>' +
+    '<button type="button" class="tour-btn tour-next">Next</button></div></div>';
+  document.body.append(shield, spot, pop);
+
+  const $ = sel => pop.querySelector(sel);
+  const t = _tour = { i: 0, steps, shield, spot, pop, ro: null };
+
+  function place() {
+    const step = steps[t.i];
+    const el   = step.target ? document.querySelector(step.target) : null;
+    const vw = window.innerWidth, vh = window.innerHeight, pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let left, top, mode = 'mid', ax = 0;
+    if (el) {
+      const r = el.getBoundingClientRect(), pad = 6;
+      const sx = r.left - pad, sy = r.top - pad, sw = r.width + 2 * pad, sh = r.height + 2 * pad;
+      spot.classList.remove('tour-spot-none');
+      spot.style.cssText = `left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px`;
+      const cx = sx + sw / 2;
+      left = Math.min(Math.max(cx - pw / 2, 12), vw - pw - 12);
+      ax   = Math.min(Math.max(cx - left - 8, 18), pw - 34);
+      if (vh - (sy + sh) >= ph + 18)      { mode = 'below'; top = sy + sh + 14; }
+      else if (sy >= ph + 18)             { mode = 'above'; top = sy - ph - 14; }
+      else                                { mode = 'mid';   top = Math.max(12, vh - ph - 12); }
+    } else {
+      spot.classList.add('tour-spot-none');
+      spot.style.cssText = 'left:0;top:0;width:0;height:0';
+      left = (vw - pw) / 2; top = Math.max(12, (vh - ph) / 2);
+    }
+    pop.classList.remove('tour-below', 'tour-above', 'tour-mid');
+    pop.classList.add('tour-' + mode);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    const arrow = $('.tour-arrow'); if (arrow) arrow.style.left = ax + 'px';
+  }
+
+  function show(i) {
+    t.i = i;
+    const step = steps[i], last = i === steps.length - 1;
+    $('#tour-title').textContent = step.title;
+    $('#tour-text').textContent  = step.text;
+    $('.tour-count').textContent = (i + 1) + ' of ' + steps.length;
+    $('.tour-back').style.visibility = i === 0 ? 'hidden' : 'visible';
+    $('.tour-next').textContent = last ? 'Finish' : 'Next';
+    $('.tour-skip').style.display = last ? 'none' : '';
+    const el = step.target ? document.querySelector(step.target) : null;
+    if (el && !el.closest('.navbar')) el.scrollIntoView({ block: 'center' });   // navbar is fixed, never scrolls
+    place();
+    $('.tour-next').focus({ preventScroll: true });
+  }
+
+  function end(outcome) {
+    if (!_tour) return;
+    document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('resize', place);
+    window.removeEventListener('scroll', place, true);
+    if (t.ro) t.ro.disconnect();
+    shield.remove(); spot.remove(); pop.remove();
+    _tour = null;
+    window.scrollTo({ top: 0 });
+    api('/api/onboarding/complete', { outcome }).catch(() => {});   // never shown again once recorded
+  }
+
+  function next() { t.i === steps.length - 1 ? end('completed') : show(t.i + 1); }
+  function back() { if (t.i > 0) show(t.i - 1); }
+
+  function onKey(e) {
+    if (e.key === 'Escape')                    { e.preventDefault(); e.stopPropagation(); end('skipped'); }
+    else if (e.key === 'ArrowRight')           { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft')            { e.preventDefault(); back(); }
+    else if (e.key === 'Tab') {                // keep focus inside the dialog
+      const f = Array.from(pop.querySelectorAll('button')).filter(b => b.offsetParent !== null && b.style.visibility !== 'hidden');
+      if (!f.length) return;
+      const first = f[0], lastB = f[f.length - 1];
+      if (!pop.contains(document.activeElement))      { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); lastB.focus(); }
+      else if (!e.shiftKey && document.activeElement === lastB) { e.preventDefault(); first.focus(); }
+    }
+  }
+
+  $('.tour-next').addEventListener('click', next);
+  $('.tour-back').addEventListener('click', back);
+  $('.tour-skip').addEventListener('click', () => end('skipped'));
+  document.addEventListener('keydown', onKey, true);
+  window.addEventListener('resize', place);
+  window.addEventListener('scroll', place, true);
+  if (window.ResizeObserver) {                 // late layout changes (e.g. the core-slot picker appearing)
+    t.ro = new ResizeObserver(place);
+    t.ro.observe(document.querySelector('main.content'));
+  }
+  show(0);
 }
 
 /* ── Boot ──────────────────────────────────────────────────── */

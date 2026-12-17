@@ -1,49 +1,211 @@
 Course Code,Batch Year,Department,Program,Acad Category,Lower CPI,Upper CPI
-CL 665,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CL 669,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CL 673,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CL 683,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CL 685,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CL 706,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CL 713,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CM 617,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CM 618,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CM 619,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CM 704,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CM 899,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS 405,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS 409,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS6010,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS6011,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS6012,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS6013,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS6101,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS 616,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS 663,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS7001,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS 740,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS 782,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-CS 787,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 216,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 301,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 328,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 335,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 340,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 341,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 343,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 349,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE 353,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-DE6103,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-EC 700,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+AE 244,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+AE6106,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+AE 681,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+AE 706,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CL3616,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CL6001,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CL 603,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CL 625,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CL 671,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CL 678,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS6003,ALL,Computer Science and Engineering,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS6103,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS6104,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 614,"2023, 2024",Computer Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 614,ALL,Computer Science and Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 614,ALL,Computer Science and Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 614,ALL,Computer Science and Engineering,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 620,"2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024",,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS7002,"2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024",,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS7002,ALL,,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+CS7002,ALL,,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,"2023, 2024",Computer Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,"2023, 2024",Electrical Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,"2023, 2024",Centre for Machine Intelligence and Data Science,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,ALL,Computer Science and Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,ALL,Electrical Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,ALL,Centre for Machine Intelligence and Data Science,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,ALL,Computer Science and Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,ALL,Electrical Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,ALL,Centre for Machine Intelligence and Data Science,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,ALL,Computer Science and Engineering,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 728,ALL,Centre for Machine Intelligence and Data Science,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2023, 2024",Computer Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2023, 2024",Electrical Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Industrial Engineering and Operations Research,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Engineering Physics,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Centre for Machine Intelligence and Data Science,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Koita Centre for Digital Health,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Computer Science and Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Electrical Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Industrial Engineering and Operations Research,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Centre for Systems and Control,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Engineering Physics,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Centre for Machine Intelligence and Data Science,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Koita Centre for Digital Health,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Computer Science and Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Electrical Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Mathematics,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Industrial Engineering and Operations Research,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Centre for Systems and Control,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Centre for Machine Intelligence and Data Science,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Koita Centre for Digital Health,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Mathematics,M.Sc.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Mathematics,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2023, 2024",Electrical Engineering,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Engineering Physics,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Centre for Machine Intelligence and Data Science,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Industrial Engineering and Operations Research,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Engineering Physics,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Centre for Machine Intelligence and Data Science,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,"2024, 2025",Koita Centre for Digital Health,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Computer Science and Engineering,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Centre for Machine Intelligence and Data Science,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Koita Centre for Digital Health,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 754,ALL,Centre for Systems and Control,Dual Degree (M.Tech. + Ph.D.),"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 773,"2022, 2023, 2024",Computer Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 773,"2022, 2023, 2024",Electrical Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 773,ALL,Computer Science and Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 773,ALL,Electrical Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 773,ALL,Computer Science and Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 773,ALL,Electrical Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 773,ALL,Computer Science and Engineering,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 790,"2023, 2024",Computer Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 790,ALL,Computer Science and Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 790,ALL,Computer Science and Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 790,ALL,Computer Science and Engineering,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,"2023, 2024",Computer Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,"2023, 2024",Electrical Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,"2023, 2024",Industrial Engineering and Operations Research,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,"2023, 2024",Centre for Machine Intelligence and Data Science,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,ALL,Computer Science and Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,ALL,Electrical Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,ALL,Centre for Machine Intelligence and Data Science,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,ALL,Computer Science and Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,ALL,Electrical Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,ALL,Centre for Machine Intelligence and Data Science,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,"2022, 2023, 2024",Electrical Engineering,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,"2022, 2023, 2024",Centre for Machine Intelligence and Data Science,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,ALL,Computer Science and Engineering,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 793,ALL,Centre for Machine Intelligence and Data Science,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 794,"2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024",,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 794,ALL,,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+CS 794,"2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024",,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 301,ALL,,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 301,ALL,,Dual Degree (B.Tech. + M.Sc.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 301,ALL,,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 301,ALL,,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 301,ALL,,Dual Degree (B.Des. + M.Des.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 301,ALL,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 335,ALL,Energy Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 335,ALL,,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 335,ALL,,Dual Degree (B.Tech. + M.Sc.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 335,ALL,,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 335,ALL,,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 335,ALL,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 338,ALL,,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 338,ALL,,Dual Degree (B.Tech. + M.Sc.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 338,ALL,,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 338,ALL,,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 338,ALL,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 340,ALL,,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 340,ALL,,Dual Degree (B.Tech. + M.Sc.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 340,ALL,,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 340,ALL,,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 340,ALL,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 342,"2023, 2024",,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 342,ALL,,Dual Degree (B.Tech. + M.Sc.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 342,"2023, 2024",,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 342,ALL,,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 342,ALL,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 348,"2023, 2024",,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 348,ALL,,Dual Degree (B.Tech. + M.Sc.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 348,"2023, 2024",,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 348,ALL,,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DE 348,ALL,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DH 304,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 602,"2022, 2023, 2024",,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 602,ALL,Centre for Machine Intelligence and Data Science,,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 602,"2022, 2023, 2024",,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 602,"2022, 2023, 2024",,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 602,2023,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 603,"2022, 2023, 2024",,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 603,ALL,Centre for Machine Intelligence and Data Science,,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 603,"2022, 2023, 2024",,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 603,"2022, 2023, 2024",,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 603,2023,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,"2022, 2023, 2024",Computer Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,"2022, 2023, 2024",Electrical Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,"2022, 2023, 2024",Mechanical Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,"2022, 2023, 2024",Industrial Engineering and Operations Research,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Computer Science and Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Electrical Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Mechanical Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Industrial Engineering and Operations Research,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Centre for Systems and Control,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Computer Science and Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Electrical Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Mathematics,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Mechanical Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Physics,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Industrial Engineering and Operations Research,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Centre for Systems and Control,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Mathematics,M.Sc.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Physics,M.Sc.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Physics,,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Centre for Machine Intelligence and Data Science,,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,"2022, 2023, 2024",Mathematics,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,"2022, 2023, 2024",Computer Science and Engineering,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,"2022, 2023, 2024",Electrical Engineering,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,"2022, 2023, 2024",Mechanical Engineering,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,2023,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 605,ALL,Computer Science and Engineering,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,ALL,Computer Science and Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,ALL,Electrical Engineering,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,ALL,Computer Science and Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,ALL,Electrical Engineering,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,ALL,Centre for Machine Intelligence and Data Science,,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,ALL,Computer Science and Engineering,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,"2022, 2023, 2024",Computer Science and Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,"2022, 2023, 2024",Electrical Engineering,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,"2022, 2023, 2024",Computer Science and Engineering,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,"2022, 2024",Electrical Engineering,Dual Degree (B.Tech. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,"2022, 2023",Centre for Machine Intelligence and Data Science,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
+DS 610,2023,,IDDDP,"1, 2, 3, 4, 5, 6",0.00,10.00
 ENT602,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
 ENT606,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-ENT612,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,"2024, 2025, 2026",,B.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Integrated M.Sc. (5-Year),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,M.Tech.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Ph.D.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,M.Sc.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,M.Des.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,M.Phil.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,MBA,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,EMBA,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (MPP + Ph.D.),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.Tech. + M.S. by Research),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.Sc.+ M.S. by Research),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,M.Des. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.S. by Research + Ph.D.),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,M.A.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,"2024, 2025, 2026",,B.S.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Master of Public Policy,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.Phil. + Ph.D.),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.Sc. + Ph.D.),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.Sc. + M.Tech.),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.A. + Ph.D.),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Master in Development Practice,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Preparatory Course,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,M.S. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,M.A. by Research,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.Tech. + Ph.D.),"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,"2024, 2025, 2026",,B.Des.,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Visiting Students,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT612,2026,,Dual Degree (M.Sc. + M.Phil.),"1, 2, 3, 4, 5, 6",0.00,10.00
 ENT615,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-ENT623,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+ENT620,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
 ENT625,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-ME 781,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-MS 614,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-MS 615,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-MS 616,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-MS 618,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
-SC 639,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+HS 701,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00
+SC 617,ALL,,,"1, 2, 3, 4, 5, 6",0.00,10.00

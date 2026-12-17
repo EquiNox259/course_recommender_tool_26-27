@@ -6,6 +6,108 @@ deterministically in Python so the LLM does not need to memorize exact strings.
 
 import re
 
+# ── Course-code prefix -> current department / centre name ───────────────────
+# Single source of truth for the "abbreviation mapping": recommender.py and rules.py build their
+# lookup tables from this. Names follow the latest ASC data (course restrictions, pre-registration
+# criteria). Several prefixes can belong to one unit, and a few units have alternative spellings
+# of the prefix in remark text (MEMS/MM, IEOR/IE, ESE/ES). Prefixes below follow the ASC "Running Courses"
+# department list (All About Courses), including the seminar/other-suffix codes (AES, CES, ... TDS); the first
+# prefix listed for a unit is its primary one (see DEPARTMENT_TO_CODE in model/recommender.py).
+DEPT_CODE_TO_NAME: dict[str, str] = {
+    "AE":   "Aerospace Engineering",
+    "AES":  "Aerospace Engineering",
+    "BB":   "Biosciences and Bioengineering",
+    "BBS":  "Biosciences and Bioengineering",
+    "BS":   "Biosciences and Bioengineering",
+    "BT":   "Biosciences and Bioengineering",
+    "BM":   "Biosciences and Bioengineering",
+    "CE":   "Civil Engineering",
+    "CES":  "Civil Engineering",
+    "CH":   "Chemistry",
+    "CHS":  "Chemistry",
+    "CL":   "Chemical Engineering",
+    "CLS":  "Chemical Engineering",
+    "CM":   "Centre for Climate Studies",
+    "CMS":  "Centre for Climate Studies",
+    "CP":   "Motilal Oswal Centre for Capital Markets",
+    "CPS":  "Motilal Oswal Centre for Capital Markets",
+    "CPO":  "Motilal Oswal Centre for Capital Markets",
+    "CS":   "Computer Science and Engineering",
+    "CSS":  "Computer Science and Engineering",
+    "DE":   "IDC School of Design",
+    "DEP":  "IDC School of Design",
+    "ID":   "IDC School of Design",
+    "IDC":  "IDC School of Design",
+    "DH":   "Koita Centre for Digital Health",
+    "DS":   "Centre for Machine Intelligence and Data Science",
+    "EC":   "Economics",
+    "EE":   "Electrical Engineering",
+    "EES":  "Electrical Engineering",
+    "EN":   "Energy Science and Engineering",
+    "ENS":  "Energy Science and Engineering",
+    "ENT":  "Desai Sethi School of Entrepreneurship",
+    "EP":   "Engineering Physics",
+    "ES":   "Environmental Science and Engineering",
+    "ESE":  "Environmental Science and Engineering",
+    "ESS":  "Environmental Science and Engineering",
+    "ET":   "Centre for Educational Technology",
+    "ETS":  "Centre for Educational Technology",
+    "GNR":  "Centre of Studies in Resources Engineering",
+    "NR":   "Centre of Studies in Resources Engineering",
+    "GP":   "Earth Sciences",
+    "GS":   "Earth Sciences",
+    "GSS":  "Earth Sciences",
+    "HS":   "Humanities and Social Sciences",
+    "HSS":  "Humanities and Social Sciences",
+    "IE":   "Industrial Engineering and Operations Research",
+    "IEOR": "Industrial Engineering and Operations Research",
+    "IES":  "Industrial Engineering and Operations Research",
+    "MA":   "Mathematics",
+    "SI":   "Mathematics",
+    "MAS":  "Mathematics",
+    "ME":   "Mechanical Engineering",
+    "MES":  "Mechanical Engineering",
+    "SOM":  "Shailesh J. Mehta School of Management",
+    "MG":   "Shailesh J. Mehta School of Management",
+    "MGT":  "Shailesh J. Mehta School of Management",
+    "MNG":  "Shailesh J. Mehta School of Management",
+    "IWE":  "Shailesh J. Mehta School of Management",
+    "MGS":  "Shailesh J. Mehta School of Management",
+    "MM":   "Metallurgical Engineering and Materials Science",
+    "MEMS": "Metallurgical Engineering and Materials Science",
+    "MMS":  "Metallurgical Engineering and Materials Science",
+    "MMM":  "Materials, Manufacturing, and Modelling",
+    "MS":   "Makerspace",
+    "PH":   "Physics",
+    "PHS":  "Physics",
+    "PS":   "Ashank Desai Centre for Policy Studies",
+    "PSS":  "Ashank Desai Centre for Policy Studies",
+    "SC":   "Centre for Systems and Control",
+    "SCS":  "Centre for Systems and Control",
+    "TD":   "Centre for Technology Alternatives for Rural Areas",
+    "TDE":  "Centre for Technology Alternatives for Rural Areas",
+    "TDO":  "Centre for Technology Alternatives for Rural Areas",
+    "TDS":  "Centre for Technology Alternatives for Rural Areas",
+}
+
+# Department names used in older files / the old dropdown -> current name
+LEGACY_DEPT_NAMES: dict[str, str] = {
+    "Applied Geophysics": "Earth Sciences",
+    "Humanities & Social Science": "Humanities and Social Sciences",
+    "Humanities and Social Science": "Humanities and Social Sciences",
+    "Humanities & Social Sciences": "Humanities and Social Sciences",
+    "Systems and Control": "Centre for Systems and Control",
+    "Industrial Design Centre": "IDC School of Design",
+    "Shailesh J. Mehta School of Management": "Shailesh J. Mehta School of Management",
+}
+
+
+def canonical_department(name):
+    """Current name for a department string (unchanged if it is already current or unknown)."""
+    s = str(name or "").strip()
+    return LEGACY_DEPT_NAMES.get(s, s)
+
+
 # Canonical prefix -> list of aliases (lowercase)
 DEPT_PREFIX_ALIASES: dict[str, list[str]] = {
     "AE":  ["ae", "aero", "aerospace", "aerospace engineering"],
@@ -13,9 +115,10 @@ DEPT_PREFIX_ALIASES: dict[str, list[str]] = {
     "CE":  ["ce", "civil", "civil engineering"],
     "CH":  ["ch", "chem", "chemistry"],
     "CL":  ["cl", "chemical", "chem eng", "chemical engineering"],
+    "CM":  ["cm", "cms", "climate studies", "centre for climate studies"],
     "CS":  ["cs", "cse", "comp sci", "computer science", "computer science and engineering"],
-    "DE":  ["de", "idc", "design", "industrial design", "industrial design centre"],
-    "DH":  ["dh", "kcdh", "digital health", "centre for digital health"],
+    "DE":  ["de", "dep", "idc", "idc school of design", "design", "industrial design", "industrial design centre"],
+    "DH":  ["dh", "kcdh", "digital health", "centre for digital health", "koita centre for digital health"],
     "DS":  ["ds", "cminds", "data science", "machine intelligence", "centre for machine intelligence and data science"],
     "EC":  ["ec", "eco", "econ", "economics", "economics department"],
     "EE":  ["ee", "elec", "electrical", "electrical engineering"],
@@ -23,8 +126,9 @@ DEPT_PREFIX_ALIASES: dict[str, list[str]] = {
     "ENT": ["ent", "dsse", "entrepreneurship", "desai sethi school of entrepreneurship"],
     "ES":  ["es", "esed", "ese", "env", "environmental", "environmental engineering", "environmental science and engineering"],
     "GNR": ["gnr", "csre", "geoinformatics", "resources engineering", "centre of studies in resources engineering"],
-    "GP":  ["gp", "geophysics", "applied geophysics", "earth sciences"],
-    "GS":  ["gs", "earth sciences", "geology"],
+    "ET":  ["et", "educational technology", "centre for educational technology"],
+    "GP":  ["gp", "geophysics", "applied geophysics", "earth sciences", "earth science"],
+    "GS":  ["gs", "geology", "geosciences"],
     "HS":  ["hs", "hss", "hasmed", "humanities", "social sciences", "humanities and social sciences", "humanities & social science"],
     "IE":  ["ie", "ieor", "industrial engineering", "operations research", "industrial engineering and operations research"],
     "MA":  ["ma", "math", "maths", "mathematics"],
@@ -32,14 +136,21 @@ DEPT_PREFIX_ALIASES: dict[str, list[str]] = {
     "MG":  ["mg", "som", "mgmt", "management", "sjmsom", "shailesh j. mehta school of management"],
     "MM":  ["mm", "mems", "metallurgy", "metallurgical", "materials science", "metallurgical engineering", "metallurgical engineering and materials science"],
     "PH":  ["ph", "ep", "phy", "physics", "engineering physics"],
+    "PS":  ["ps", "policy", "policy studies", "ashank desai centre for policy studies"],
     "SC":  ["sc", "syscon", "systems and control", "centre for systems and control"],
     "SI":  ["si", "stat", "stats", "statistics"],
     "SOM": ["som"],
+    "TD":  ["td", "ctara", "technology alternatives for rural areas", "centre for technology alternatives for rural areas"],
 }
 
 # Prefixes that map to multiple course code prefixes in the catalog
 MULTI_PREFIX_EXPANSION: dict[str, list[str]] = {
+    "GP":  ["GP", "GS"],   # Earth Sciences
+    "GS":  ["GP", "GS"],
+    "DE":  ["DE", "DEP"],  # IDC School of Design
     "MG":  ["MG", "SOM"],
+    "CM":  ["CM", "CMS"],  # Centre for Climate Studies
+    "CMS": ["CM", "CMS"],
     "SOM": ["MG", "SOM"],
 }
 
@@ -163,53 +274,20 @@ def resolve_minor_branches(raw_list: list[str] | None) -> list[str]:
     return out
 
 
-# ── Department display names (used by the eligibility rules, the recommender's query
-#    expansion and the Browse Courses page) ──
-DEPT_ABBREVS: dict = {
-    'AE':    'Aerospace Engineering',
-    'BB':    'Biosciences and Bioengineering',
-    'CE':    'Civil Engineering',
-    'CL':    'Chemical Engineering',
-    'CS':    'Computer Science and Engineering',
-    'CH':    'Chemistry',
-    'EE':    'Electrical Engineering',
-    'EN':    'Energy Science and Engineering',
-    'EP':    'Engineering Physics',
-    'ES':    'Environmental Science and Engineering',
-    'ESE':   'Environmental Science and Engineering',
-    'GNR':   'Centre of Studies in Resources Engineering',
-    'GP':    'Applied Geophysics',
-    'HSS':   'Humanities & Social Science',
-    'IE':    'Industrial Engineering and Operations Research',
-    'IEOR':  'Industrial Engineering and Operations Research',
-    'MA':    'Mathematics',
-    'ME':    'Mechanical Engineering',
-    'MEMS':  'Metallurgical Engineering and Materials Science',
-    'MM':    'Metallurgical Engineering and Materials Science',
-    'PH':    'Physics',
-    'SC':    'Systems and Control',
-    'SOM':   'Shailesh J. Mehta School of Management',
-}
+# ── Shared lookup tables (used by Browse Courses catalogue & legacy callers) ──
+DEPT_ABBREVS: dict[str, str] = dict(DEPT_CODE_TO_NAME)
 
-DEPARTMENT_TO_CODE: dict = {
-    "Aerospace Engineering": "AE",
-    "Computer Science and Engineering": "CS",
-    "Chemical Engineering": "CL",
-    "Chemistry": "CH",
-    "Civil Engineering": "CE",
-    "Economics": "EC",
-    "Electrical Engineering": "EE",
-    "Energy Science and Engineering": "EN",
-    "Environmental Science and Engineering": "ES",
-    "Applied Geophysics": "GP",
-    "Industrial Engineering and Operations Research": "IE",
-    "Mathematics": "MA",
-    "Mechanical Engineering": "ME",
-    "Metallurgical Engineering and Materials Science": "MM",
-    "Physics": "PH",
-}
+DEPARTMENT_TO_CODE: dict[str, str] = {}
+for _code, _name in DEPT_CODE_TO_NAME.items():
+    DEPARTMENT_TO_CODE.setdefault(_name, _code)
+for _old_name, _new_name in LEGACY_DEPT_NAMES.items():
+    if _new_name in DEPARTMENT_TO_CODE:
+        DEPARTMENT_TO_CODE.setdefault(_old_name, DEPARTMENT_TO_CODE[_new_name])
 
 # Full department name -> every abbreviation that refers to it
-DEPT_TO_ABBREVS: dict = {}
+DEPT_TO_ABBREVS: dict[str, set[str]] = {}
 for _abbr, _full in DEPT_ABBREVS.items():
     DEPT_TO_ABBREVS.setdefault(_full, set()).add(_abbr)
+for _old_name, _new_name in LEGACY_DEPT_NAMES.items():
+    if _new_name in DEPT_TO_ABBREVS:
+        DEPT_TO_ABBREVS.setdefault(_old_name, set(DEPT_TO_ABBREVS[_new_name]))

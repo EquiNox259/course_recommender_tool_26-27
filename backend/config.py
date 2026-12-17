@@ -45,6 +45,7 @@ MINOR_COURSES_PATH = os.path.join(DATASET_DIR, "ASC_Minor_Courses.csv")
 HIGH_DEMAND_COURSES_PATH = _data_path("HIGH_DEMAND_COURSES_FILE", f"high_demand_courses_{_AY_SHORT}.csv")
 HIGH_DEMAND_CRITERIA_PATH = _data_path("HIGH_DEMAND_CRITERIA_FILE", f"high_demand_criteria_{_AY_SHORT}.csv")
 PREREG_MINOR_PATH = _data_path("PREREG_MINOR_FILE", f"ASC_Prereg_Minor_{_AY_SHORT}.csv")
+PREREG_CRITERIA_PATH = _data_path("PREREG_CRITERIA_FILE", f"ASC_Prereg_Criteria_{_AY_SHORT}.csv")   # HASMED + Minor rounds of the External ASC page
 # Grade statistics: (label, path) for the last two offerings of this semester, oldest first,
 # e.g. Grades2024Spring.csv and Grades2025Spring.csv for Spring 2026-27.
 GRADES_SOURCES = [
@@ -64,8 +65,6 @@ def year_of_study(batch_year):
         return ACADEMIC_YEAR_START - int(batch_year) + 1
     except (TypeError, ValueError):
         return None
-
-
 FEEDBACK_PATH = os.path.join(DATASET_DIR, "feedback.csv")
 
 # Model artifacts
@@ -99,4 +98,4 @@ GSHEETS_SPREADSHEET_NAME = os.environ.get("GSHEETS_SPREADSHEET_NAME", "Course Re
 FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "http://127.0.0.1:5000")
 
 # Pre-registration
-PREREG_MODE = False
+PREREG_MODE = True

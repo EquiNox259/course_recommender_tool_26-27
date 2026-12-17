@@ -10,7 +10,7 @@ from sentence_transformers import SentenceTransformer
 from model.people_score import clean_student_course_string
 from config import MODEL_ASSETS_DIR, MODEL_DATA_DIR, RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, CORE_COURSES_PATH, MINOR_COURSES_PATH, SEMESTER, year_of_study
 from model.llm_service import LLMService
-from departments import resolve_department_prefixes, resolve_minor_branches
+from departments import resolve_department_prefixes, resolve_minor_branches, DEPT_CODE_TO_NAME, LEGACY_DEPT_NAMES, canonical_department
 import time
 
 
@@ -25,49 +25,18 @@ else:
 
 # Load the people score matrix asset globally when the server boots up
 PEOPLE_SCORE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "people_score_matrix.pkl")
-DEPARTMENT_TO_CODE = {
-    "Aerospace Engineering": "AE",
-    "Computer Science and Engineering": "CS",
-    "Chemical Engineering": "CL",
-    "Chemistry": "CH",
-    "Civil Engineering": "CE",
-    "Economics": "EC",
-    "Electrical Engineering": "EE",
-    "Energy Science and Engineering": "EN",
-    "Environmental Science and Engineering": "ES",
-    "Applied Geophysics": "GP",
-    "Industrial Engineering and Operations Research": "IE",
-    "Mathematics": "MA",
-    "Mechanical Engineering": "ME",
-    "Metallurgical Engineering and Materials Science": "MM",
-    "Physics": "PH",
-}
+# Department name -> primary course prefix. Built from the shared abbreviation table in
+# departments.py (current ASC names); the older / dropdown spellings stay as aliases.
+DEPARTMENT_TO_CODE = {}
+for _code, _name in DEPT_CODE_TO_NAME.items():
+    if _code in ("ESE", "IEOR", "MEMS", "HSS", "DEP", "IDC", "MG", "GS"):
+        continue            # alternative spellings, not the primary prefix
+    DEPARTMENT_TO_CODE.setdefault(_name, _code)
+for _old, _cur in LEGACY_DEPT_NAMES.items():
+    if _cur in DEPARTMENT_TO_CODE:
+        DEPARTMENT_TO_CODE.setdefault(_old, DEPARTMENT_TO_CODE[_cur])
 
-CODE_TO_DEPT: dict = {
-    'AE':    'Aerospace Engineering',
-    'BB':    'Biosciences and Bioengineering',
-    'CE':    'Civil Engineering',
-    'CL':    'Chemical Engineering',
-    'CS':    'Computer Science and Engineering',
-    'CH':    'Chemistry',
-    'EE':    'Electrical Engineering',
-    'EN':    'Energy Science and Engineering',
-    'EP':    'Engineering Physics',
-    'ES':    'Environmental Science and Engineering',
-    'ESE':   'Environmental Science and Engineering',
-    'GNR':   'Centre of Studies in Resources Engineering',
-    'GP':    'Applied Geophysics',
-    'HSS':   'Humanities & Social Science',
-    'IE':    'Industrial Engineering and Operations Research',
-    'IEOR':  'Industrial Engineering and Operations Research',
-    'MA':    'Mathematics',
-    'ME':    'Mechanical Engineering',
-    'MEMS':  'Metallurgical Engineering and Materials Science',
-    'MM':    'Metallurgical Engineering and Materials Science',
-    'PH':    'Physics',
-    'SC':    'Systems and Control',
-    'SOM':   'Shailesh J. Mehta School of Management',
-}
+CODE_TO_DEPT: dict = dict(DEPT_CODE_TO_NAME)
 
 # ── Comprehensive remark-abbreviation → full department name ──────────────
 _DEPT_TO_ABBREVS: dict = {}
@@ -227,7 +196,7 @@ df_courses = pd.read_csv(COURSE_META_PATH)
 
 df_courses.columns = (
     df_courses.columns
-    .str.lstrip('\ufeff')
+    .str.replace(r'^\ufeff', '', regex=True)
     .str.strip()
 )
 column_mapping = {
@@ -268,14 +237,44 @@ description_lookup = (
     .to_dict()
 )
 
-def _extract_course_level(course_code):
+_UG_LEVELS = {100, 200, 300, 400}
+_PG_LEVELS = {600, 700, 800}
+
+def _course_level_info(course_code):
+    """Return (kind, level): kind is 'UG', 'PG' or 'BOTH'; level is the hundreds value or None.
+    - 1xx-4xx  -> UG;  6xx-8xx -> PG
+    - 4-digit codes (e.g. CE 3618, AE 6104) -> PG with no hundred-level (they are not 600/700/800-level courses)
+    - everything else (5xx, GNRS02, ...) can't be classified -> BOTH (UG and PG)"""
     m = re.search(r'(\d+)', str(course_code))
     if not m:
-        return None
-    num = int(m.group(1))
-    if num >= 1000:
-        return (num // 1000) * 100
-    return (num // 100) * 100
+        return ('BOTH', None)
+    digits = m.group(1)
+    if len(digits) >= 4:
+        return ('PG', None)
+    lvl = (int(digits) // 100) * 100
+    if lvl in _UG_LEVELS:
+        return ('UG', lvl)
+    if lvl in _PG_LEVELS:
+        return ('PG', lvl)
+    return ('BOTH', lvl if lvl else None)
+
+def _extract_course_level(course_code):
+    return _course_level_info(course_code)[1]
+
+def _level_matches(course_code, requested_levels):
+    req = {int(x) for x in requested_levels if x is not None}
+    if not req:
+        return True
+    kind, lvl = _course_level_info(course_code)
+    if lvl is not None and lvl in req:
+        return True
+    asks_ug = _UG_LEVELS <= req
+    asks_pg = _PG_LEVELS <= req
+    if kind == 'BOTH':
+        return asks_ug or asks_pg
+    if kind == 'PG' and lvl is None:          # 4-digit PG codes: only match a general "PG" request, not "600-level"
+        return asks_pg
+    return False
 
 
 def _parse_credit_val(val):
@@ -290,31 +289,445 @@ def _parse_credit_val(val):
         return None
 
 
-def _course_matches_schedule_filters(course_code, include_slots, exclude_slots, exclude_days):
-    from eligibility.rules import course_divisions, _slot_meetings, slots_clash, _DAY
+# ── Deterministic query parsing (slots / course codes) ────────────────────────
+# The LLM intent parser is not reliable for these, so we parse them ourselves as well.
+_SLOT_TOKEN = r'(?:1[0-2]|[1-9])[A-C]?|X[123ABE]?|XE|L[1-6X]'
+_SLOT_TOKEN_NEG = r'(?!\s*(?:credits?|cr\b|level|hours?|hrs?\b|%))'
+_SLOT_LIST_RE = re.compile(
+    r'\bslots?\s*[:\-]?\s*((?:%s)%s(?:\s*(?:,|/|&|\+|\band\b|\bor\b)\s*(?:%s)%s)*)(?![A-Za-z0-9])'
+    % (_SLOT_TOKEN, _SLOT_TOKEN_NEG, _SLOT_TOKEN, _SLOT_TOKEN_NEG), re.I)
+_SLOT_EXCL_CUE = re.compile(
+    r'(?:\bno\b|\bnot\b|\bavoid(?:ing)?\b|\bexcept\b|\bexclud(?:e|ing)\b|\bwithout\b|\bother than\b|\bskip\b)[^.;]{0,20}$', re.I)
+
+def _norm_slot_token(s):
+    return re.sub(r'^SLOTS?', '', str(s).replace(' ', '').upper()).strip()
+
+def _parse_slots_from_query(query):
+    """Return (include_slots, exclude_slots) found in phrases like 'slot 6', 'slots 5 or 6', 'not in slot 1'."""
+    inc, exc = [], []
+    q = str(query or '')
+    for m in _SLOT_LIST_RE.finditer(q):
+        toks = [_norm_slot_token(t) for t in re.split(r'\s*(?:,|/|&|\+|\band\b|\bor\b)\s*', m.group(1), flags=re.I) if t.strip()]
+        target = exc if _SLOT_EXCL_CUE.search(q[max(0, m.start() - 30):m.start()]) else inc
+        for t in toks:
+            if t and t not in target:
+                target.append(t)
+    return inc, exc
+
+_EXCL_CODE_CUE = re.compile(
+    r'(?:\b(?:NO|NOT|EXCEPT|EXCLUDING|EXCLUDE|WITHOUT|AVOID|SKIP|BESIDES)\b|\bOTHER THAN\b)\s+(?:(?:COURSES?|CODES?)\s+)?'
+    r'(?:[A-Z]{2,4}[\s\-_]?\d{3,4}[A-Z]?\s*(?:,|/|&|\bAND\b|\bOR\b)?\s*)*$')
+_CODE_RE = re.compile(r'\b([A-Z]{2,4})[\s\-_]?(\d{3,4})([A-Z]?)\b')
+
+_CODE_ALIASES = {'MEMS': 'MM', 'ESE': 'ES', 'IEOR': 'IE'}
+
+def _query_with_dept_codes(query):
+    """Upper-cased query with full department names replaced by their course prefix."""
+    temp = str(query or '').upper()
+    for full_name, code in sorted(DEPARTMENT_TO_CODE.items(), key=lambda kv: -len(kv[0])):
+        temp = temp.replace(full_name.upper(), code)
+    for code, full_name in sorted(CODE_TO_DEPT.items(), key=lambda kv: -len(kv[1])):
+        temp = temp.replace(full_name.upper(), _CODE_ALIASES.get(code, code))
+    return temp
+
+def _extract_exact_codes(query):
+    """Course codes the user named (e.g. 'CS 747', 'cs747', 'MEMS 210'), minus ones they asked to exclude."""
+    if not query:
+        return []
+    temp = _query_with_dept_codes(query)
+    found = []
+    for m in _CODE_RE.finditer(temp):
+        if _EXCL_CODE_CUE.search(temp[max(0, m.start() - 60):m.start() + 0].rstrip() + ' '):
+            continue
+        norm = f"{_CODE_ALIASES.get(m.group(1), m.group(1))}{m.group(2)}{m.group(3)}"
+        if norm not in found:
+            found.append(norm)
+    return found
+
+_QUERY_FILLER = {
+    'a','an','the','of','for','to','me','my','i','is','are','was','be','can','could','would','will','do','does','am',
+    'show','give','tell','list','find','get','about','info','information','details','detail','regarding','on','in',
+    'course','courses','class','classes','please','pls','what','whats','which','how','take','taking','offered','offer',
+    'available','eligible','eligibility','check','whether','if','and','or','with','also','this','that','these','those',
+    'it','its','there','any','some','want','need','know','see','look','looking','search','semester','sem'}
+
+def _is_code_only_query(query, codes):
+    if not codes:
+        return False
+    t = _CODE_RE.sub(' ', _query_with_dept_codes(query)).lower()
+    t = re.sub(r"(?:would|'d|\bi)\s+like(?:\s+to)?|\blike\s+to\b", ' ', t)    # "I'd like to take CS 747" is not a similarity query
+    words = re.findall(r"[a-z]+", t)
+    return not [w for w in words if w not in _QUERY_FILLER]
+
+def _slot_parts(label):
+    from eligibility.rules import SLOT_COMPOSITE
+    lab = _norm_slot_token(label)
+    if lab == 'X':                      # slot-group X = X1-X3 (Wed pm), XA (Wed 5:05 pm), XB (Fri 5:05 pm), XE (Mon 8 am)
+        return {'X1', 'X2', 'X3', 'XA', 'XB', 'XE'}
+    return set(SLOT_COMPOSITE[lab]) if lab in SLOT_COMPOSITE else {lab}
+
+def _slot_is(label, requested):
+    """'Slot 6' means 6 / 6A / 6B exactly -- not every slot that merely overlaps it in time (e.g. lab slot L5)."""
+    lab, req = _norm_slot_token(label), _norm_slot_token(requested)
+    return lab == req or bool(_slot_parts(lab) & _slot_parts(req))
+
+
+_DAY_RE = r'(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?)s?'
+_DAY_LIST_RE = r'%s(?:\s*(?:,|/|&|\band\b|\bor\b)\s*%s)*' % (_DAY_RE, _DAY_RE)
+_NEG_CUE = r'(?:\bno\b|\bnothing\b|\bnot\b|\bavoid(?:ing)?\b|\bwithout\b|\bexcept\b|\bexcluding\b|\bskip\b|\bother than\b)'
+_DAY_EXCL_RE = re.compile(_NEG_CUE + r'\s+(?:any\s+)?(?:classes\s+|lectures\s+|courses\s+)?(?:on\s+)?(' + _DAY_LIST_RE + r')', re.I)
+_DAY_FREE_RE = re.compile(r'(?:\bfree\s+on\s+|\boff\s+on\s+)(' + _DAY_LIST_RE + r')|(' + _DAY_LIST_RE + r')\s+(?:off|free)\b', re.I)
+_DAY_ONLY_RE = re.compile(r'\b(?:only|just)\s+(?:on\s+)?(' + _DAY_LIST_RE + r')', re.I)
+_DAY_INC_RE = re.compile(r'\b(?:on|having|with|has|have)\s+(?:classes\s+(?:on\s+)?)?(' + _DAY_LIST_RE + r')', re.I)
+
+def _day_tokens(text):
+    out = []
+    for w in re.findall(r'[A-Za-z]+', str(text)):
+        d = w[:3].upper()
+        if d in ('MON', 'TUE', 'WED', 'THU', 'FRI') and d not in out:
+            out.append(d)
+    return out
+
+def _parse_days_from_query(query):
+    """Return (exclude_days, include_days, only_days) found in phrases like 'no Friday classes',
+    'free on Mondays', 'only Tue/Thu', 'courses on Monday'."""
+    q = str(query or '')
+    exc, only, inc = [], [], []
+    spans = []
+    for m in _DAY_EXCL_RE.finditer(q):
+        exc += [d for d in _day_tokens(m.group(1)) if d not in exc]; spans.append(m.span(1))
+    for m in _DAY_FREE_RE.finditer(q):
+        g = m.group(1) or m.group(2)
+        exc += [d for d in _day_tokens(g) if d not in exc]; spans.append(m.span(1) if m.group(1) else m.span(2))
+    for m in _DAY_ONLY_RE.finditer(q):
+        only += [d for d in _day_tokens(m.group(1)) if d not in only]; spans.append(m.span(1))
+    for m in _DAY_INC_RE.finditer(q):
+        if any(a <= m.start(1) < b for a, b in spans):
+            continue                      # already consumed as exclusion / only
+        # 'no classes on Monday' style negation just before the cue
+        if re.search(_NEG_CUE + r'\s*(?:\w+\s+){0,2}$', q[max(0, m.start()-25):m.start()], re.I):
+            continue
+        inc += [d for d in _day_tokens(m.group(1)) if d not in inc]
+    return exc, inc, only
+
+_TIME_TOKEN = r'(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?'
+_EARLY_RE = re.compile(_NEG_CUE + r'\s+(?:any\s+)?(?:8\s*(?:am|a\.m\.)|8:00|8:30|early[\s-]*morning|morning\s+8)', re.I)
+_EVENING_RE = re.compile(_NEG_CUE + r'\s+(?:any\s+)?(?:evening|late(?:\s+evening)?|5\s*pm|5:00\s*pm|after[\s-]*5(?:\s*pm)?)\b', re.I)
+_BEFORE_RE = re.compile(_NEG_CUE + r'\s+(?:any\s+)?(?:classes\s+|lectures\s+|slots\s+)?(?:before|earlier\s+than)\s+' + _TIME_TOKEN, re.I)
+_AFTER_RE = re.compile(_NEG_CUE + r'\s+(?:any\s+)?(?:classes\s+|lectures\s+|slots\s+)?(?:after|later\s+than)\s+' + _TIME_TOKEN, re.I)
+
+def _to_minutes(h, mnt, ap):
+    h = int(h); mnt = int(mnt or 0)
+    ap = (ap or '').lower().replace('.', '')
+    if ap == 'pm' and h < 12: h += 12
+    elif ap == 'am' and h == 12: h = 0
+    elif not ap and 1 <= h <= 7: h += 12     # "after 5" -> 5 pm, "before 9" -> 9 am
+    return h * 60 + mnt
+
+def _slots_by_time(start_before=None, end_after=None):
+    """Atomic timetable slots that have a meeting starting before / ending after the given minute of day."""
+    from eligibility.rules import SLOT_MEETINGS, SLOT_COMPOSITE
+    out = []
+    for tok, meetings in SLOT_MEETINGS.items():
+        if tok in SLOT_COMPOSITE:
+            continue
+        for mt in meetings:
+            if (start_before is not None and mt[1] < start_before) or (end_after is not None and mt[2] > end_after):
+                out.append(tok); break
+    return out
+
+def _parse_time_exclusions(query):
+    """Slots to exclude for phrases like 'no 8am', 'no early morning', 'no evening', 'no classes before 10', 'nothing after 4 pm'."""
+    q = str(query or '')
+    exc = []
+    def add(slots):
+        for t in slots:
+            if t not in exc:
+                exc.append(t)
+    if _EARLY_RE.search(q):
+        add(_slots_by_time(start_before=9 * 60))
+    if _EVENING_RE.search(q):
+        add(_slots_by_time(end_after=17 * 60))
+    for m in _BEFORE_RE.finditer(q):
+        add(_slots_by_time(start_before=_to_minutes(*m.groups())))
+    for m in _AFTER_RE.finditer(q):
+        add(_slots_by_time(end_after=_to_minutes(*m.groups())))
+    return exc
+
+# ── Course type ─────────────────────────────────────────────────────────────
+def _canon_course_type(raw):
+    t = str(raw or '').strip().lower()
+    if t.startswith('theory'): return 'theory'
+    if t.startswith('lab'): return 'lab'
+    if 'project' in t: return 'project'
+    if 'seminar' in t: return 'seminar'
+    if 'non' in t and 'credit' in t: return 'non-credit'
+    return t
+
+def _norm_type_list(vals):
+    out = []
+    for v in (vals or []):
+        c = _canon_course_type(v)
+        if c and c not in out:
+            out.append(c)
+    return out
+
+def _course_type_set(course_code, raw_type):
+    """Canonical types of a course. A course that has a lab slot (L1-L6, LX) counts as 'lab' too,
+    even if it is typed Theory."""
+    types = {_canon_course_type(raw_type)}
+    from eligibility.rules import course_divisions
+    code_norm = str(course_code).replace(" ", "").upper().strip()
+    for d in course_divisions.get(code_norm, []):
+        labels = d.get("slot_labels") or ([d["slot_num"]] if d.get("slot_num") else [])
+        if any(str(l).upper().startswith('L') for l in labels):
+            types.add('lab')
+            break
+    return types
+
+
+# ── Semester duration (full / first half / second half) ──────────────────────
+_DUR_PHRASE_RE = re.compile(
+    r"(?P<neg>%s\s+(?:any\s+)?)?"
+    r"(?:(?P<which>first|second|1st|2nd)[\s-]*half(?:[\s-]*sem(?:ester)?s?)?"
+    r"|(?P<kind>half|full)[\s-]*sem(?:ester)?s?)\b" % _NEG_CUE, re.I)
+_DUR_KW_RE = re.compile(r"^\s*(?:(?:first|second|1st|2nd)[\s-]*half|(?:half|full)[\s-]*sem(?:ester)?s?)(?:\s+courses?)?\s*$", re.I)
+
+def _parse_duration_from_query(query):
+    """Return the set of wanted durations among {'full','first','second'}, or None if the query
+    doesn't mention any. 'half semester' = first or second half; negations ('no half sem') are honoured."""
+    q = str(query or "")
+    pos, neg = set(), set()
+    found = False
+    for m in _DUR_PHRASE_RE.finditer(q):
+        found = True
+        if m.group('which'):
+            vals = {'first'} if m.group('which').lower() in ('first', '1st') else {'second'}
+        elif m.group('kind').lower() == 'full':
+            vals = {'full'}
+        else:
+            vals = {'first', 'second'}
+        (neg if m.group('neg') else pos).update(vals)
+    if not found:
+        return None
+    want = (pos or {'full', 'first', 'second'}) - neg
+    if want == {'full', 'first', 'second'}:
+        return None
+    return want
+
+def _course_durations(course_code):
+    """Durations a course runs in: {'full'}, {'first'}, {'second'} or {'first','second'} (halves differ / unknown)."""
+    from eligibility.rules import half_semester_map
+    h = half_semester_map.get(str(course_code).replace(' ', '').upper().strip())
+    if h is None:
+        return {'full'}
+    if h == 'first':
+        return {'first'}
+    if h == 'second':
+        return {'second'}
+    return {'first', 'second'}
+
+
+def _norm_schedule_filters(include_slots=None, exclude_slots=None, exclude_days=None, include_days=None, only_days=None):
+    from eligibility.rules import _DAY
+    daynums = lambda L: {_DAY[d.strip().upper()[:3]] for d in (L or []) if d.strip().upper()[:3] in _DAY}
+    return (
+        {_norm_slot_token(s) for s in (include_slots or []) if _norm_slot_token(s)},
+        {_norm_slot_token(s) for s in (exclude_slots or []) if _norm_slot_token(s)},
+        daynums(exclude_days), daynums(include_days), daynums(only_days),
+    )
+
+def _division_fits(d, inc_norm, exc_norm, exc_day_nums, inc_day_nums, only_day_nums):
+    """Does one division (a dict from course_divisions) satisfy the slot / day filters?"""
+    from eligibility.rules import _slot_meetings, slots_clash
+    labels = d.get("slot_labels") or ([d["slot_num"]] if d.get("slot_num") else [])
+    if inc_norm:
+        if not any(any(_slot_is(lab, req) for req in inc_norm) for lab in labels):
+            return False
+    if exc_norm:
+        if any(any(slots_clash(lab, bad) or lab.upper() == bad or _slot_is(lab, bad) for bad in exc_norm) for lab in labels):
+            return False
+    if exc_day_nums or inc_day_nums or only_day_nums:
+        days_used = {mt[0] for lab in labels for mt in _slot_meetings(lab)}
+        if exc_day_nums and days_used & exc_day_nums:
+            return False
+        if inc_day_nums and not (days_used & inc_day_nums):
+            return False
+        if only_day_nums and (not days_used or days_used - only_day_nums):
+            return False
+    return True
+
+# ── Instructor filters ───────────────────────────────────────────────────────
+# The Instructor column looks like "A (Instructor); B (Assistant)" or "C (C)". Only people who
+# are not listed as Assistant count as the course's instructors.
+_TITLE_WORDS = {"prof", "professor", "dr", "mr", "mrs", "ms", "sir", "madam", "shri", "sri", "smt"}
+_STAFF_RE = re.compile(r"^(.*?)\s*\(([^)]*)\)\s*$")
+
+def _name_tokens(s):
+    s = re.sub(r"[^a-z0-9 ]+", " ", str(s or "").lower())
+    return [t for t in s.split() if t not in _TITLE_WORDS]
+
+def division_instructors(d):
+    """Names of the instructors (not assistants) of one division dict."""
+    raw = str((d or {}).get("instructor", "") or "")
+    out = []
+    for part in raw.split(";"):
+        part = part.strip()
+        if not part or part.upper() == "N/A" or part.lower() == "nan":
+            continue
+        m = _STAFF_RE.match(part)
+        name, role = (m.group(1).strip(), m.group(2).strip().lower()) if m else (part, "instructor")
+        name = name.lstrip("-\u2013 ").strip()
+        if role != "assistant" and name:
+            out.append(name)
+    return out
+
+def instructor_name_matches(query_name, staff_name, fuzzy=False):
+    """True if every word of query_name matches a distinct word of staff_name.
+    Strict mode: exact word or a prefix (>=3 letters); initials (P = Pradeep) may fill in the remaining
+    words but never carry a match on their own. fuzzy=True also allows a close spelling (>=5 letters)."""
+    import difflib
+    qt, st = _name_tokens(query_name), _name_tokens(staff_name)
+    if not qt or not st:
+        return False
+    used, anchored, pending = set(), False, []
+    for q in qt:
+        hit = None
+        for i, t in enumerate(st):
+            if i in used or len(q) < 2 or len(t) < 2:
+                continue
+            if t == q or (len(q) >= 3 and t.startswith(q)) or \
+               (fuzzy and len(q) >= 5 and len(t) >= 5 and difflib.SequenceMatcher(None, q, t).ratio() >= 0.86):
+                hit = i
+                break
+        if hit is None:
+            pending.append(q)
+        else:
+            used.add(hit)
+            anchored = True
+    if not anchored:
+        return False
+    for q in pending:                      # initials: 'P' ~ 'Pradeep', 'Pradeep' ~ 'P'
+        hit = next((i for i, t in enumerate(st) if i not in used and
+                    ((len(q) == 1 and t[0] == q) or (len(t) == 1 and q[0] == t))), None)
+        if hit is None:
+            return False
+        used.add(hit)
+    return True
+
+_INSTR_CATALOGUE = {}
+_INSTR_RESOLVE_CACHE = {}
+
+def _catalogue_staff():
+    """Every distinct instructor name (whitespace-normalised) teaching in this semester's CSV."""
+    if not _INSTR_CATALOGUE:
+        from eligibility.rules import course_divisions
+        for divs in course_divisions.values():
+            for d in divs:
+                for n in division_instructors(d):
+                    _INSTR_CATALOGUE[" ".join(n.split())] = True
+    return list(_INSTR_CATALOGUE)
+
+def resolve_instructor(query_name):
+    """Catalogue names that the typed name refers to. Exact/prefix matches win; a close-spelling
+    match is used only when nothing matches exactly (so 'Sunthar' never turns into 'Suthar')."""
+    key = " ".join(_name_tokens(query_name))
+    if key not in _INSTR_RESOLVE_CACHE:
+        names = _catalogue_staff()
+        hits = frozenset(n for n in names if instructor_name_matches(query_name, n))
+        if not hits:
+            hits = frozenset(n for n in names if instructor_name_matches(query_name, n, fuzzy=True))
+        _INSTR_RESOLVE_CACHE[key] = hits
+    return _INSTR_RESOLVE_CACHE[key]
+
+def _clean_name_list(names):
+    return [str(n).strip() for n in (names or []) if n and str(n).strip()]
+
+def instructor_fits(d, include_instructors=None, exclude_instructors=None):
+    """Does this division's instructor list satisfy the include / exclude instructor filters?"""
+    inc, exc = _clean_name_list(include_instructors), _clean_name_list(exclude_instructors)
+    if not inc and not exc:
+        return True
+    staff = {" ".join(n.split()) for n in division_instructors(d)}
+    if inc and not any(staff & resolve_instructor(q) for q in inc):
+        return False
+    if exc and any(staff & resolve_instructor(q) for q in exc):
+        return False
+    return True
+
+def instructor_known(query_name):
+    """Is there any instructor in this semester's catalogue that the typed name refers to?"""
+    return bool(resolve_instructor(query_name))
+
+_INSTR_STOP = {"and", "or", "in", "on", "for", "with", "who", "that", "which", "courses", "course", "classes",
+               "class", "slot", "slots", "from", "at", "to", "of", "the", "a", "an", "not", "no", "but", "also",
+               "please", "easy", "grading", "credits", "credit", "minor", "labs", "lab", "offered", "taught",
+               "teaches", "teaching", "by", "except", "excluding", "other", "than", "only", "preferably"}
+_INSTR_EXC_RE = re.compile(
+    r"(?:\b(?:not|never|nothing|n't)\s+(?:be\s+)?(?:taught|taken|handled|given)\s+by|\bavoid(?:ing)?(?:\s+courses)?(?:\s+(?:by|taught\s+by|with))?|"
+    r"\bexcept(?:ing)?(?:\s+(?:those\s+)?(?:by|taught\s+by))?|\bexcluding(?:\s+(?:by|taught\s+by))?|\bother\s+than|\bwithout)\s+"
+    r"((?:(?:prof(?:essor)?|dr|mr|ms|mrs)\.?\s+)?[A-Za-z.\-']+(?:\s+[A-Za-z.\-']+){0,3})", re.I)
+_INSTR_INC_RE = re.compile(
+    r"(?:\btaught\s+by|\bby\s+(?:prof(?:essor)?|dr)\.?|\bwith\s+(?:prof(?:essor)?|dr)\.?|\b(?:prof(?:essor)?|dr)\.?|\binstructor\s+(?:is|named)?|\bunder)\s+"
+    r"([A-Za-z.\-']+(?:\s+[A-Za-z.\-']+){0,3})", re.I)
+
+def _trim_instr_name(raw):
+    words = []
+    for w in str(raw).replace("'s", "").split():
+        wl = w.strip(".,;:'-").lower()
+        if not wl or wl in _INSTR_STOP:
+            break
+        words.append(w.strip(".,;:"))
+    return " ".join(words)
+
+def _scan_names(regex, q, skip=None):
+    """All names after a cue; scanning resumes right after each trimmed name so 'prof A or prof B' yields both."""
+    out, pos = [], 0
+    while True:
+        m = regex.search(q, pos)
+        if not m:
+            return out
+        raw = m.group(1)
+        n = _trim_instr_name(raw)
+        end = m.start(1) + (len(raw) if not n else raw.lower().find(n.split()[-1].lower()) + len(n.split()[-1]))
+        pos = max(end, m.end(0) if not n else end)
+        if n and not (skip and skip(m)):
+            out.append(n)
+
+def _parse_instructors_from_query(query):
+    """Fallback when the LLM gave no instructor names: find 'taught by X', 'prof X', 'avoid prof Y'.
+    A name is only accepted if it refers to somebody who teaches this semester."""
+    q = str(query or "")
+    exc = [n for n in _scan_names(_INSTR_EXC_RE, q) if instructor_known(n)]
+    exc_spans = [m.span() for m in _INSTR_EXC_RE.finditer(q)]
+    def _skip(m):
+        if any(a <= m.start() < b or a < m.end() <= b for a, b in exc_spans):
+            return True
+        return bool(re.search(r"(?:\bnot|\bnever|\bno|n't|\bavoid|\bexcept|\bexcluding|\bwithout|\bthan)\s+(?:\w+\s+){0,2}$",
+                              q[max(0, m.start() - 30):m.start()], re.I))
+    inc = [n for n in _scan_names(_INSTR_INC_RE, q, _skip) if instructor_known(n)]
+    exc = list(dict.fromkeys(exc))
+    inc = [n for n in dict.fromkeys(inc) if n not in exc]
+    return inc, exc
+
+def division_matches_filters(d, filt):
+    """Used by the eligibility step to open a card on the division that satisfies the query's slot/day/instructor filters.
+    filt is the 'division_filter' dict attached to each recommended course."""
+    if not filt:
+        return True
+    f = _norm_schedule_filters(filt.get("include_slots"), filt.get("exclude_slots"), filt.get("exclude_days"),
+                               filt.get("include_days"), filt.get("only_days"))
+    return _division_fits(d, *f) and instructor_fits(d, filt.get("include_instructors"), filt.get("exclude_instructors"))
+
+def _course_matches_schedule_filters(course_code, include_slots, exclude_slots, exclude_days, include_days=None, only_days=None,
+                                     include_instructors=None, exclude_instructors=None):
+    from eligibility.rules import course_divisions
     code_norm = str(course_code).replace(" ", "").upper().strip()
     divs = course_divisions.get(code_norm, [])
     if not divs:
-        return not include_slots
-
-    inc_norm = {str(s).strip().upper() for s in (include_slots or []) if str(s).strip()}
-    exc_norm = {str(s).strip().upper() for s in (exclude_slots or []) if str(s).strip()}
-    exc_day_nums = {_DAY[d.strip().upper()[:3]] for d in (exclude_days or []) if d.strip().upper()[:3] in _DAY}
-
-    for d in divs:
-        labels = d.get("slot_labels") or ([d["slot_num"]] if d.get("slot_num") else [])
-        if inc_norm:
-            if not any(any(slots_clash(lab, req) or lab.upper() == req for req in inc_norm) for lab in labels):
-                continue
-        if exc_norm:
-            if any(any(slots_clash(lab, bad) or lab.upper() == bad for bad in exc_norm) for lab in labels):
-                continue
-        if exc_day_nums:
-            days_used = {mt[0] for lab in labels for mt in _slot_meetings(lab)}
-            if days_used & exc_day_nums:
-                continue
-        return True
-    return False
+        return not (include_slots or include_days or only_days or include_instructors)
+    f = _norm_schedule_filters(include_slots, exclude_slots, exclude_days, include_days, only_days)
+    return any(_division_fits(d, *f) and instructor_fits(d, include_instructors, exclude_instructors) for d in divs)
 
 
 def build_candidate_pool(student_history=None,
@@ -333,6 +746,13 @@ def build_candidate_pool(student_history=None,
                          exclude_slots=None,
                          exclude_days=None,
                          course_type=None,
+                         include_days=None,
+                         only_days=None,
+                         course_types=None,
+                         exclude_course_types=None,
+                         durations=None,
+                         include_instructors=None,
+                         exclude_instructors=None,
                          ):
     if student_history is None:
         student_history = []
@@ -441,21 +861,36 @@ def build_candidate_pool(student_history=None,
         pool = pool[mask]
 
     # Course level filter (e.g. [200, 300] or [600, 700, 800])
+    #   1xx-4xx = UG, 6xx-8xx = PG, 4-digit codes = PG, anything else (5xx etc.) = both UG and PG
     if course_levels:
         level_set = {int(lv) for lv in course_levels if lv is not None}
         if level_set:
-            pool = pool[pool["Course Code"].apply(_extract_course_level).isin(level_set)]
+            pool = pool[pool["Course Code"].apply(lambda c: _level_matches(c, level_set))]
 
-    # Course type filter ('Theory' / 'Lab')
-    if course_type and "Course Type" in pool.columns:
-        ct_norm = str(course_type).strip().lower()
-        if ct_norm in ("theory", "lab"):
-            pool = pool[pool["Course Type"].fillna("").astype(str).str.strip().str.lower() == ct_norm]
+    # Course type filter: theory / lab / project / seminar / non-credit (include and exclude).
+    # A course with a lab slot also counts as 'lab', even if it is typed Theory.
+    want_types = _norm_type_list(list(course_types or []) + ([course_type] if course_type else []))
+    skip_types = _norm_type_list(exclude_course_types)
+    if (want_types or skip_types) and "Course Type" in pool.columns:
+        def _type_ok(row):
+            ts = _course_type_set(row["Course Code"], row["Course Type"])
+            if want_types and not (ts & set(want_types)):
+                return False
+            if skip_types and (ts & set(skip_types)):
+                return False
+            return True
+        pool = pool[pool.apply(_type_ok, axis=1)]
+
+    # Semester duration filter (full / first half / second half)
+    if durations:
+        _want = set(durations)
+        pool = pool[pool["Course Code"].apply(lambda c: bool(_course_durations(c) & _want))]
 
     # Slot and day filters
-    if include_slots or exclude_slots or exclude_days:
+    if include_slots or exclude_slots or exclude_days or include_days or only_days or include_instructors or exclude_instructors:
         pool = pool[pool["Course Code"].apply(
-            lambda c: _course_matches_schedule_filters(c, include_slots, exclude_slots, exclude_days)
+            lambda c: _course_matches_schedule_filters(c, include_slots, exclude_slots, exclude_days, include_days, only_days,
+                                                       include_instructors, exclude_instructors)
         )]
 
     return pool
@@ -553,7 +988,7 @@ def calculate_people_score(
     return score_one(target_course_code)
 
 
-def get_semantic_rankings(query, student_history = None, candidate_pool = None, top_k=80):
+def get_semantic_rankings(query, student_history = None, candidate_pool = None, top_k=80, full_window=False):
     """Runs raw FAISS semantic search and matches against unfiltered rows before exclusions."""
     if student_history is None:
         student_history = []
@@ -561,7 +996,7 @@ def get_semantic_rankings(query, student_history = None, candidate_pool = None, 
     query_emb = model.encode(query, normalize_embeddings=True).astype(np.float32)
     
     # Pull an expanded candidate window to ensure we satisfy top_k after core exclusions
-    expansion_factor = top_k + len(core_course_codes) + len(student_history)
+    expansion_factor = len(df_courses) if full_window else top_k + len(core_course_codes) + len(student_history)
     scores, indices = index.search(query_emb.reshape(1, -1), min(expansion_factor, len(df_courses)))
    
     # FIX: Map via df_courses which perfectly retains positional alignment with FAISS indexes
@@ -655,11 +1090,68 @@ def compute_rrf(semantic_codes, keyword_codes, k=60):
     return sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)
 
 
-def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps=1.0, degree=None, year=None, department=None, processed_query=None):
+import threading
+_filter_ctx = threading.local()
+
+_MINOR_FILLER_WORDS = {
+    "minor", "minors", "course", "courses", "program", "programme", "pursue", "pursuing",
+    "want", "to", "in", "a", "an", "the", "for", "of", "and", "my", "i", "on", "with", "list",
+    "show", "me", "all", "basket", "requirements", "required", "requirement",
+}
+
+
+def _keywords_only_restate_minor(phrases, minor_branches):
+    """True if every keyword phrase is just the name/alias of a requested minor
+    (plus filler such as 'minor' or 'courses'), i.e. carries no topical intent."""
+    try:
+        from departments import MINOR_BRANCH_ALIASES
+    except Exception:
+        return False
+    vocab = set()
+    names = set()
+    for b in minor_branches:
+        for a in list(MINOR_BRANCH_ALIASES.get(b, [])) + [str(b)]:
+            a = re.sub(r"[^a-z0-9 ]+", " ", str(a).lower()).strip()
+            if a:
+                names.add(a)
+                vocab.update(a.split())
+    if not names:
+        return False
+    for ph in phrases:
+        norm = re.sub(r"[^a-z0-9 ]+", " ", str(ph).lower())
+        toks = [t for t in norm.split() if t not in _MINOR_FILLER_WORDS]
+        if not toks:
+            continue
+        if " ".join(toks) in names:
+            continue
+        if all(t in vocab for t in toks):
+            continue
+        return False
+    return True
+
+
+def get_candidate_courses(*args, **kwargs):
+    """Unified entrypoint called by app.py. Attaches the slot/day filters used for this query to every
+    recommended course (as 'division_filter') so the eligibility step can open each card on the division that fits."""
+    _filter_ctx.value = None
+    try:
+        result = _get_candidate_courses_impl(*args, **kwargs)
+        f = getattr(_filter_ctx, "value", None)
+        if f and result and isinstance(result[0], list):
+            for o in result[0]:
+                if isinstance(o, dict):
+                    o["division_filter"] = f
+        return result
+    finally:
+        _filter_ctx.value = None
+
+
+def _get_candidate_courses_impl(query, student_history=None, top_k=40, w_rrf=0.0, w_ps=1.0, degree=None, year=None, department=None, processed_query=None):
     """Unified entrypoint called by app.py."""
     llm = LLMService()
     query = str(query or "").strip()
     clean_query = query.lower().strip()
+    department = canonical_department(department)
     student_dept = DEPARTMENT_TO_CODE.get(
         str(department).strip(),
         str(department).strip().upper()
@@ -716,6 +1208,12 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         include_slots = constraints.get("include_slots", [])
         exclude_slots = constraints.get("exclude_slots", [])
         exclude_days = constraints.get("exclude_days", [])
+        include_days = constraints.get("include_days", [])
+        only_days = constraints.get("only_days", [])
+        include_instructors = constraints.get("include_instructors", [])
+        exclude_instructors = constraints.get("exclude_instructors", [])
+        course_types = constraints.get("course_types", [])
+        exclude_course_types = constraints.get("exclude_course_types", [])
         course_type = constraints.get("course_type", None)
         if not common_only and query:
             q_lower = str(query).lower()
@@ -769,8 +1267,112 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         include_slots = []
         exclude_slots = []
         exclude_days = []
+        include_days = []
+        only_days = []
+        include_instructors = []
+        exclude_instructors = []
+        course_types = []
+        exclude_course_types = []
         course_type = None
     
+    # ── Deterministic slot / day / time / course-code handling (does not rely on the LLM) ──
+    exact_codes = _extract_exact_codes(query)
+    code_only_query = _is_code_only_query(query, exact_codes)
+    _q_inc, _q_exc = _parse_slots_from_query(query)
+    include_slots = [_norm_slot_token(x) for x in (include_slots or []) if _norm_slot_token(x)]
+    exclude_slots = [_norm_slot_token(x) for x in (exclude_slots or []) if _norm_slot_token(x)]
+    for _t in _q_inc:
+        if _t not in include_slots:
+            include_slots.append(_t)
+    for _t in _q_exc:
+        if _t not in exclude_slots:
+            exclude_slots.append(_t)
+    include_slots = [t for t in include_slots if t not in set(_q_exc)]
+    for _t in _parse_time_exclusions(query):          # 'no 8am', 'no evening', 'nothing after 4 pm'
+        if _t not in exclude_slots:
+            exclude_slots.append(_t)
+    _d_exc, _d_inc, _d_only = _parse_days_from_query(query)
+    exclude_days = list(dict.fromkeys([str(x).strip().upper()[:3] for x in (exclude_days or [])] + _d_exc))
+    include_days = list(dict.fromkeys([str(x).strip().upper()[:3] for x in (include_days or [])] + _d_inc))
+    only_days = list(dict.fromkeys([str(x).strip().upper()[:3] for x in (only_days or [])] + _d_only))
+    include_days = [d for d in include_days if d not in set(exclude_days)]
+    # Instructors: names from the LLM, plus a conservative text fallback ('taught by Prof X', 'avoid Dr Y').
+    # The fallback only accepts names that match someone teaching this semester.
+    include_instructors = _clean_name_list(include_instructors)
+    exclude_instructors = _clean_name_list(exclude_instructors)
+    if not include_instructors and not exclude_instructors:
+        include_instructors, exclude_instructors = _parse_instructors_from_query(query)
+    # A name in both lists is a contradiction; the exclusion wins.
+    include_instructors = [n for n in include_instructors
+                           if not any(instructor_name_matches(n, e) or instructor_name_matches(e, n) for e in exclude_instructors)]
+    # Instructor names are not topics: keep them out of the semantic / keyword search.
+    _instr_names = include_instructors + exclude_instructors
+    if _instr_names:
+        for _k in ("primary", "secondary", "combined", "expanded"):
+            if isinstance(processed_query.get(_k), list):
+                processed_query[_k] = [ph for ph in processed_query[_k]
+                                       if not any(instructor_name_matches(ph, n) for n in _instr_names)]
+        primary_keywords = processed_query.get("primary", [])
+        secondary_keywords = processed_query.get("secondary", [])
+    # Half / full semester: parsed here (the LLM used to map it to 3 credits, which is not reliable)
+    durations = _parse_duration_from_query(query)
+    if durations:
+        if credits_exact and not re.search(r'credit', str(query), re.I):
+            credits_exact = []                     # the LLM's "half semester -> 3 credits" guess
+        from eligibility.rules import half_semester_known
+        if not half_semester_known:
+            return [], True, ("This semester's course data doesn't say which courses are half-semester "
+                              "(the scraped Venue column has no FullSemester / FirstHalf / SecondHalf line), "
+                              "so I can't filter by it yet."), bool(minor), {}
+    if include_slots:
+        print(f"[PRE-PROCESSING] include_slots={include_slots} exclude_slots={exclude_slots}")
+
+    # Drop slot / course-code / filler terms the LLM may have put into the topic keywords
+    # (otherwise "courses in Slot 6" becomes a semantic search for the words "slot 6").
+    _scrub_slots = bool(_q_inc or _q_exc)
+    _code_keys = {c.replace(' ', '') for c in exact_codes}
+    def _is_noise_kw(kw):
+        k = str(kw).strip().lower()
+        if re.sub(r'[\s\-_]', '', k).upper() in _code_keys:
+            return True
+        if _scrub_slots and (re.search(r'\bslots?\b', k) or _norm_slot_token(k) in set(_q_inc + _q_exc)):
+            return True
+        if _DUR_KW_RE.match(k) or (durations and k in {'half', 'full', 'semester'}):
+            return True
+        return k in {'list', 'courses', 'course', 'list of courses', 'courses list', 'classes'}
+    if isinstance(processed_query, dict):
+        _had_primary = bool(processed_query.get("primary"))
+        for _k in ("combined", "primary", "secondary", "expanded"):
+            if isinstance(processed_query.get(_k), list):
+                processed_query[_k][:] = [w for w in processed_query[_k] if not _is_noise_kw(w)]
+        if _had_primary and not processed_query.get("primary"):
+            for _k in ("combined", "secondary", "expanded"):
+                if isinstance(processed_query.get(_k), list):
+                    processed_query[_k][:] = []
+
+    # "courses like / similar to CS 747": use that course's name and description for the semantic search
+    if exact_codes and isinstance(processed_query, dict) and re.search(
+            r"(?<!would\s)(?<!'d\s)\blike\b(?!\s+to\b)|\b(similar|related|alternatives?|equivalents?|same\s+as|comparable|resembl\w*|instead\s+of)\b", str(query), re.I):
+        for _c in exact_codes[:2]:
+            _m = df_courses[df_courses["Course Code"].str.replace(" ", "", regex=False).str.upper() == _c]
+            if _m.empty:
+                continue
+            _name = str(_m.iloc[0].get("Course Name", "")).strip()
+            _desc = re.sub(r'\s+', ' ', str(_m.iloc[0].get("Description", "") or "")).strip()
+            if _desc.lower() == 'nan':
+                _desc = ''
+            for _k, _v in (("primary", _name), ("combined", _name), ("combined", _desc[:300]), ("expanded", _desc[300:600])):
+                if _v and isinstance(processed_query.get(_k), list) and _v not in processed_query[_k]:
+                    processed_query[_k].append(_v)
+
+    if (include_slots or exclude_slots or exclude_days or include_days or only_days
+            or include_instructors or exclude_instructors):
+        _filter_ctx.value = {"include_slots": list(include_slots), "exclude_slots": list(exclude_slots),
+                             "exclude_days": list(exclude_days), "include_days": list(include_days),
+                             "only_days": list(only_days),
+                             "include_instructors": list(include_instructors),
+                             "exclude_instructors": list(exclude_instructors)}
+
     candidate_pool = build_candidate_pool(
         student_history=student_history,
         include_departments=include_departments,
@@ -788,7 +1390,32 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         exclude_slots=exclude_slots,
         exclude_days=exclude_days,
         course_type=course_type,
+        include_days=include_days,
+        only_days=only_days,
+        course_types=course_types,
+        exclude_course_types=exclude_course_types,
+        durations=durations,
+        include_instructors=include_instructors,
+        exclude_instructors=exclude_instructors,
     )
+
+    # A plain minor request ("I want to pursue a minor in CMInDS") has nothing to
+    # rank by relevance: the whole basket of the minor must go through the
+    # eligibility checks. Gemini still echoes the minor's own name as a keyword
+    # (e.g. "cminds"), which would switch on semantic search + the LLM relevance
+    # filter and silently drop basket courses that rank low in the global index.
+    # So when every keyword merely restates the requested minor(s), treat it as
+    # keyword-free. Real topical keywords ("minor in CMInDS with computer vision")
+    # still use semantic search.
+    if minor and primary_keywords and _keywords_only_restate_minor(
+            list(primary_keywords) + list(secondary_keywords or []), minor):
+        print(f"[MINOR] Keywords {primary_keywords} only restate the minor -> no semantic search, full basket.")
+        primary_keywords = []
+        secondary_keywords = []
+        processed_query["primary"] = []
+        processed_query["secondary"] = []
+        processed_query["combined"] = []
+        processed_query["expanded"] = []
 
     is_minor_query = bool(minor)
 
@@ -810,6 +1437,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         description_lookup = (
             df_courses
             .set_index("Course Code")["Description"]
+            .fillna("")
             .to_dict()
         )
 
@@ -820,7 +1448,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 processed_query["expanded"]
             )
             
-            semantic_list = get_semantic_rankings(semantic_query_text, student_history, candidate_pool, top_k=100)
+            semantic_list = get_semantic_rankings(semantic_query_text, student_history, candidate_pool, top_k=100, full_window=is_minor_query)
             keyword_list = get_keyword_rankings(
                 processed_query["primary"],
                 processed_query["secondary"],
@@ -829,6 +1457,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 top_k=100
             )
             all_fused_candidates = compute_rrf(semantic_list, keyword_list, k=60)[:100]
+
         else:
             all_fused_candidates = []
 
@@ -887,23 +1516,12 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
             .set_index("_code")
             .to_dict("index")
         )
-        # Extract exact course codes from query
+        # Exact course codes named in the query (computed above)
         exact_match_courses = []
-        if query:
-            temp_query = str(query).upper()
-            # Reverse map full department names to abbreviations: primary course prefixes first
-            # (so "Metallurgical ... Science 732" becomes MM 732, not MEMS 732), then the rest
-            for full_name, code in DEPARTMENT_TO_CODE.items():
-                temp_query = temp_query.replace(full_name.upper(), code)
-            for code, full_name in CODE_TO_DEPT.items():
-                temp_query = temp_query.replace(full_name.upper(), code)
-                
-            codes_found = re.findall(r'\b([A-Z]{2,4})\s?(\d{3,4})([A-Z]?)\b', temp_query)
-            for dept, num, suffix in codes_found:
-                normalized_code = f"{dept}{num}{suffix}"
-                matching_rows = df_courses[df_courses["Course Code"].str.replace(" ", "", regex=False).str.upper() == normalized_code]
-                if not matching_rows.empty:
-                    exact_match_courses.append(matching_rows.iloc[0]["Course Code"])
+        for normalized_code in exact_codes:
+            matching_rows = df_courses[df_courses["Course Code"].str.replace(" ", "", regex=False).str.upper() == normalized_code]
+            if not matching_rows.empty:
+                exact_match_courses.append(matching_rows.iloc[0]["Course Code"])
 
         # Explicitly add exact match courses first
         for exact_code in exact_match_courses:
@@ -990,7 +1608,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                     })
 
         # 3. Apply standard filters (remove completed, restricted, and LLM constraints)
-        from eligibility.rules import check_restriction
+        from eligibility.rules import check_restriction, in_prereg_html
         filtered_candidates = []
         seen = set()
         history_set = {str(ch).strip().upper() for ch in student_history if ch}
@@ -1021,7 +1639,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 continue
                 
             # Restricted courses check
-            if degree and year and department:
+            if degree and year and department and not in_prereg_html(clean_code):
                 r_status_reg = check_restriction(degree, year, department, clean_code, is_minor=False)
                 r_status_min = check_restriction(degree, year, department, clean_code, is_minor=True)
                 
@@ -1109,6 +1727,12 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 reject_reason = "No courses matching your interest satisfy the easy grading constraint."
             elif pop_killed > 0:
                 reject_reason = "No courses matching your interest satisfy the popularity constraint."
+            elif include_instructors and not any(instructor_known(n) for n in include_instructors):
+                reject_reason = ("No instructor matching " + ", ".join(f"'{n}'" for n in include_instructors) +
+                                 " is teaching a course this semester. Check the spelling or try the surname only.")
+            elif code_only_query:
+                reject_reason = ("No course matching " + ", ".join(exact_codes) +
+                                 " is available to you this semester (not offered, already completed, or not open to your program).")
             else:
                 reject_reason = "No courses found matching your filters. Try relaxing your credit, slot, or department constraints."
             return [], True, reject_reason, is_minor_query, requested_minor_types
@@ -1148,6 +1772,39 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
         candidates_enriched = sorted(candidates_enriched, key=lambda x: x["combined_score"], reverse=True)
         llm_input_pool = candidates_enriched[:30]
 
+        # Courses the user named by code are always returned, first -- they must not be ranked
+        # by popularity or dropped by the LLM relevance filter.
+        _cand_by_code = {c["code"]: c for c in candidates_enriched}
+        pinned_codes = []
+        for _ec in exact_match_courses:
+            _ec = str(_ec).strip().upper()
+            if _ec in _cand_by_code and _ec not in pinned_codes:
+                pinned_codes.append(_ec)
+
+        def _mk_out(c):
+            code = c["code"]
+            return {
+                "code": code,
+                "name": c["name"],
+                "description": c["description"],
+                "raw_rrf": c["raw_rrf"],
+                "raw_ps": c["raw_ps"],
+                "norm_rrf": c["norm_rrf"],
+                "norm_ps": c["norm_ps"],
+                "raw_ts": c["combined_score"],
+                "easy_grading": easy_grading,
+                "popular": popular,
+                "minor_remark": _flatten_minor_remark(
+                    parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
+            }
+
+        def _apply_pins(output):
+            if not pinned_codes:
+                return output
+            by_code = {o["code"]: o for o in output}
+            front = [by_code.pop(c) if c in by_code else _mk_out(_cand_by_code[c]) for c in pinned_codes]
+            return front + [o for o in output if o["code"] in by_code]
+
     except Exception as e:
         print(f"\n[CRITICAL LOCAL PIPELINE EXCEPTION]: {e}")
         import traceback
@@ -1156,6 +1813,13 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
   
     try:
         if clean_query:
+            # Query is just course code(s) (e.g. "CS 747"): return exactly those courses
+            if code_only_query:
+                if pinned_codes:
+                    return _apply_pins([]), True, "", is_minor_query, requested_minor_types
+                return [], True, ("No course matching " + ", ".join(exact_codes) +
+                                  " is available to you this semester (not offered, already completed, or not open to your program)."), is_minor_query, requested_minor_types
+
             # If there are no primary keywords, we bypass the LLM filter and return all candidates directly
             if not primary_keywords:
                 fallback_output = []
@@ -1175,7 +1839,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                         "minor_remark": _flatten_minor_remark(
                         parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
                     })
-                return fallback_output, True, "", is_minor_query, requested_minor_types
+                return _apply_pins(fallback_output), True, "", is_minor_query, requested_minor_types
 
             cleaned_json_string = llm.filter_courses(query, processed_query, llm_input_pool)
             parsed_data = json.loads(cleaned_json_string)
@@ -1201,7 +1865,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                     })
                     if len(final_output) == top_k:
                         break
-            return final_output, True, "", is_minor_query, requested_minor_types
+            return _apply_pins(final_output), True, "", is_minor_query, requested_minor_types
         else:
         # No query text at all -- nothing to filter by, return the ranked pool directly
             fallback_output = []
@@ -1221,7 +1885,7 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                     "minor_remark": _flatten_minor_remark(
                         parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
                 })
-            return fallback_output, True, "", is_minor_query, requested_minor_types
+            return _apply_pins(fallback_output), True, "", is_minor_query, requested_minor_types
 
     except Exception as e:
         print(f"\n[WARNING - GEMINI FILTER FAILED]: {e}. Falling back to pre-filtered rank pool.")
@@ -1243,4 +1907,4 @@ def get_candidate_courses(query, student_history=None, top_k=40, w_rrf=0.0, w_ps
                 "minor_remark": _flatten_minor_remark(
                 parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
             })
-        return fallback_output, True, "", is_minor_query, requested_minor_types
+        return _apply_pins(fallback_output), True, "", is_minor_query, requested_minor_types

@@ -20,7 +20,13 @@ class Constraints(BaseModel):
     include_slots: list[str] = Field(default_factory=list, description="Specific timetable slots requested, e.g., ['5', '6'] or ['X']")
     exclude_slots: list[str] = Field(default_factory=list, description="Timetable slots to exclude, e.g., ['4', '5'] for 'no 8am / early morning slots', or ['1', '2']")
     exclude_days: list[str] = Field(default_factory=list, description="Days of week to avoid, using 3-letter codes from ['MON', 'TUE', 'WED', 'THU', 'FRI']")
-    course_type: Optional[str] = Field(default=None, description="'Theory' if user asks for theory-only / no labs; 'Lab' if user asks for lab/practical courses only; otherwise null")
+    include_days: list[str] = Field(default_factory=list, description="Days on which the user wants the course to have at least one class, 3-letter codes, e.g. ['MON'] for 'courses on Monday'")
+    only_days: list[str] = Field(default_factory=list, description="Days the course's classes must ALL fall on, 3-letter codes, e.g. ['TUE', 'THU'] for 'only Tuesday/Thursday courses'")
+    include_instructors: list[str] = Field(default_factory=list, description="Instructor/professor names the user wants courses taught by, exactly as the user wrote them without titles, e.g. ['Sunthar'] for 'courses by Prof Sunthar'")
+    exclude_instructors: list[str] = Field(default_factory=list, description="Instructor/professor names to avoid, e.g. ['Mani Bhushan'] for 'not taught by Mani Bhushan'")
+    course_types: list[str] = Field(default_factory=list, description="Course types wanted, from ['theory', 'lab', 'project', 'seminar', 'non-credit']; empty if not specified")
+    exclude_course_types: list[str] = Field(default_factory=list, description="Course types to avoid, from ['theory', 'lab', 'project', 'seminar', 'non-credit'], e.g. ['lab'] for 'no labs'")
+    course_type: Optional[str] = Field(default=None, description="Deprecated: use course_types. 'Theory' / 'Lab' / null")
 
 class QueryOptimization(BaseModel):
     is_valid: bool = Field(description="True if query contains genuine academic intent, False otherwise")
@@ -172,14 +178,21 @@ class LLMService:
             "- easy_grading: True ONLY if the user explicitly asks for easy/generous/lenient grading, high AA/AB percentage, GPA/CPI booster, scoring courses, or easy courses. Do NOT infer from 'introductory' or 'beginner'.\n"
             "- popular: True ONLY if the user explicitly asks for popular / trending / widely taken courses.\n"
             "- common_only: True ONLY if the user explicitly asks for courses common to / shared between / in the intersection of multiple specified minors.\n"
-            "- credits_exact: Exact credit value(s) requested (e.g. '6 credit courses' -> [6], '3 or 4 credits' -> [3, 4], 'half semester / 3 credit' -> [3]).\n"
+            "- credits_exact: Exact credit value(s) requested (e.g. '6 credit courses' -> [6], '3 or 4 credits' -> [3, 4]). Do NOT turn 'half semester' / 'full semester' / 'first half' into a credit filter; that is handled separately.\n"
             "- credits_min: Minimum credits inclusive (e.g. 'at least 6 credits' -> 6, 'more than 4 credits' -> 5).\n"
             "- credits_max: Maximum credits inclusive (e.g. 'at most 6 credits' -> 6, 'under 6 credits' / 'less than 6 credits' -> 5).\n"
-            "- course_levels: Course level hundreds if specified (e.g. '200 level' -> [200], '3xx and 4xx' -> [300, 400], 'PG / 600+ level' -> [600, 700, 800], 'UG only' -> [100, 200, 300, 400]).\n"
+            "- course_levels: Course level hundreds if specified (e.g. '200 level' -> [200], '3xx and 4xx' -> [300, 400], 'PG / 600+ level' -> [600, 700, 800], 'UG only' -> [100, 200, 300, 400]). 500-level courses and other courses that are open to both UG and PG are included automatically for 'UG' and 'PG' requests - do NOT add 500 unless the user asks for 500-level.\n"
             "- include_slots: Specific slots requested (e.g. 'slot 5' -> ['5'], 'slot 8 or 9' -> ['8', '9'], 'slot X' -> ['X']).\n"
-            "- exclude_slots: Specific slots to avoid (e.g. 'not in slot 1' -> ['1'], 'no 8am / no early morning slots' -> ['4', '5'], 'no evening / 5pm slots' -> ['12']).\n"
-            "- exclude_days: Days of week to avoid using ['MON', 'TUE', 'WED', 'THU', 'FRI'] (e.g. 'no Friday classes' -> ['FRI']).\n"
-            "- course_type: 'Lab' if user asks for lab/practical courses only; 'Theory' if user asks for theory-only or no labs; otherwise null.\n\n"
+            "- exclude_slots: Specific slots to avoid (e.g. 'not in slot 1' -> ['1'], 'no 8am / no early morning slots' -> ['4', '5', 'XE'], 'no evening / 5pm slots' -> ['12', 'XA', 'XB']).\n"
+            "- exclude_days: Days of week to avoid using ['MON', 'TUE', 'WED', 'THU', 'FRI'] (e.g. 'no Friday classes' -> ['FRI'], 'free on Mondays' -> ['MON']).\n"
+            "- include_days: Days on which the course should have at least one class (e.g. 'courses on Monday' -> ['MON']).\n"
+            "- only_days: Days that ALL of the course's classes must fall on (e.g. 'only Tuesday and Thursday courses' -> ['TUE', 'THU']).\n"
+            "- include_instructors: Names of instructors / professors whose courses the user wants (e.g. 'courses taught by Prof. P Sunthar' -> ['P Sunthar'], 'Sharayu Moharir or Vikram Gadre courses' -> ['Sharayu Moharir', 'Vikram Gadre']). Copy the name as written, drop titles like Prof / Dr / Mr. Only when the user names a person.\n"
+            "- exclude_instructors: Names of instructors to avoid (e.g. 'not taught by Mani Bhushan' -> ['Mani Bhushan'], 'avoid Prof Rao' -> ['Rao']).\n"
+            "- Instructor names are NOT academic topics: never put them in combined, primary, secondary or expanded. 'courses by Prof Sunthar' has an empty topic, so leave those lists EMPTY.\n"
+            "- course_types: Types wanted, from ['theory', 'lab', 'project', 'seminar', 'non-credit'] (e.g. 'lab courses' -> ['lab'], 'theory or seminar courses' -> ['theory', 'seminar']). A theory course that has a lab slot also counts as 'lab'.\n"
+            "- exclude_course_types: Types to avoid (e.g. 'no labs' -> ['lab'], 'no projects or seminars' -> ['project', 'seminar']).\n"
+            "- course_type: deprecated, leave null.\n\n"
 
             "IMPORTANT — Departments vs Minors:\n"
             "- A minor programme (constraints.minor) is NOT the same as a department prefix (include_departments).\n"
@@ -207,7 +220,7 @@ class LLMService:
             "{\"is_valid\": true, \"reject_reason\": \"\", \"combined\": [], \"primary\": [], \"secondary\": [], \"expanded\": [], \"constraints\": {\"include_departments\": [], \"exclude_departments\": [], \"exclude_courses\": [], \"minor\": [\"CS\"], \"easy_grading\": true, \"popular\": false, \"common_only\": false, \"credits_exact\": [6], \"credits_min\": null, \"credits_max\": null, \"course_levels\": [], \"include_slots\": [], \"exclude_slots\": [], \"exclude_days\": [\"FRI\"], \"course_type\": null}, \"minor_query_type\": \"stacked\"}\n\n"
 
             "Example 3 ('3 or 4 credit machine learning courses from EE excluding EE 769 no 8am slots'):\n"
-            "{\"is_valid\": true, \"reject_reason\": \"\", \"combined\": [\"machine learning\"], \"primary\": [\"machine learning\"], \"secondary\": [], \"expanded\": [\"deep learning\", \"optimization\", \"probability\", \"statistics\"], \"constraints\": {\"include_departments\": [\"EE\"], \"exclude_departments\": [], \"exclude_courses\": [\"EE 769\"], \"minor\": [], \"easy_grading\": false, \"popular\": false, \"common_only\": false, \"credits_exact\": [3, 4], \"credits_min\": null, \"credits_max\": null, \"course_levels\": [], \"include_slots\": [], \"exclude_slots\": [\"4\", \"5\"], \"exclude_days\": [], \"course_type\": null}, \"minor_query_type\": \"simple\"}\n\n"
+            "{\"is_valid\": true, \"reject_reason\": \"\", \"combined\": [\"machine learning\"], \"primary\": [\"machine learning\"], \"secondary\": [], \"expanded\": [\"deep learning\", \"optimization\", \"probability\", \"statistics\"], \"constraints\": {\"include_departments\": [\"EE\"], \"exclude_departments\": [], \"exclude_courses\": [\"EE 769\"], \"minor\": [], \"easy_grading\": false, \"popular\": false, \"common_only\": false, \"credits_exact\": [3, 4], \"credits_min\": null, \"credits_max\": null, \"course_levels\": [], \"include_slots\": [], \"exclude_slots\": [\"4\", \"5\", \"XE\"], \"exclude_days\": [], \"course_type\": null}, \"minor_query_type\": \"simple\"}\n\n"
 
             "Example 4 (Invalid - 'tell me a joke'):\n"
             "{\"is_valid\": false, \"reject_reason\": \"Query is not related to university course selection.\", \"combined\": [], \"primary\": [], \"secondary\": [], \"expanded\": [], \"constraints\": {\"include_departments\": [], \"exclude_departments\": [], \"exclude_courses\": [], \"minor\": [], \"easy_grading\": false, \"popular\": false, \"common_only\": false, \"credits_exact\": [], \"credits_min\": null, \"credits_max\": null, \"course_levels\": [], \"include_slots\": [], \"exclude_slots\": [], \"exclude_days\": [], \"course_type\": null}, \"minor_query_type\": \"simple\"}"

@@ -1,81 +1,82 @@
 Course Code,Course Name,Prereq_Note
 AE 153,Introduction to Aerospace Engg.,No
-AE 223,Thermodynamics and Propulsion,No
-AE 227,Solid Mechanics,No
-AE 308,Control Theory,No
-AE 339,High Speed Aerodynamics,No
-AE 341,Flight Mechanics of Aircrafts and Spacecrafts,No
-AE 344,Aero Propulsion,No
-BB 600,Introduction to Biomedical Engineering,No
-BB 603,Physiology for Engineers,No
-BB 627,Medical Imaging Methods,No
-BB 633,Movement Neuroscience,No
-BB 677,Introduction to Biomechanics,No
-BB 681,Biological Physics at Microscopic Scales,No
-BB 683,Introduction to Quantum Science,No
-CH 209,Basic Organic Chemistry,No
-CH 225,Data Analysis for Chemists,No
-CH 301,Co-ordination Chemistry and Magnetic Properties,No
-CH 305,Chemistry of Functional Groups,No
-CH 309,Introduction to Electrochemistry,No
-CH 311,Solid State,No
-CH 401,Organic Reactions,No
-CH 405,Advanced Transition Metal Chemistry,No
-CH 425,Chemical Bond and Molecular Geometry,Yes
-CH 521,Interpretative Molecular Spectroscopy,Yes
-CH 547,Organometallic Chemistry,No
-CS 347,Operating Systems,Yes
-CS 409,Introduction to Cryptography,No
-CS 416,Computer and Network Security,Yes
-DH 302,Introduction to Public Health Informatics,No
-DH 307,R & D Project,No
-DH 308,Clinical Data Management,No
-DH 607,Introduction to Computational Multi-omics,Yes
-DH 801,Biostatistics in Healthcare,No
-DH 803,Wearable Health Technologies,No
+AE 238,Aerospace Structural Mechanics,Yes
+AE 244,Low Speed Aerodynamics,No
+AE 332,Aircraft Design,Yes
+BB 427,Introduction to Neural Engineering,No
+BB 610,Biomedical Microsystems,No
+BB 625,Motor Control in Health and Disease,No
+BB 655,Introduction to Biomedical Optics,No
+BB 670,Introduction to Biomedical Ultrasound,No
+BB 674,Biomedical Image Processing,No
+CH 202,Transition Metal Chemistry,No
+CH 216,Thermodynamics and Chemical Kinetics,No
+CH 302,Chemistry of Main Group Elements,No
+CH 304,Chemistry of Biomolecules,No
+CH 306,Group theory and Spectroscopy Techniques,No
+CH 404,Physical Organic Chemistry,No
+CH 406,Thermal and Photochemical Reactions,No
+CH 408,Molecular Energetics and Dynamics,No
+CH 438,Chemistry of Main Group Elements,No
+CH 442,Molecular Spectroscopy,No
+CP 601,Management Accounting,No
+CP 602,Corporate Finance,No
+CS 213,Data Structures and Algorithms,No
+CS 218,Design and Analysis of Algorithms,No
+CS 224,Computer Networks,No
+CS 228,Logic for Computer Science,No
+CS 310,Automata Theory,No
+DH 304,Economics of Health Care,Yes
+DH 602,Machine Learning and Statistical Methods in Healthcare,Yes
+DH 604,R & D Project-I,No
+DH 606,Applied Healthcare Signal Analytics,No
+DH 608,Bayesian Reasoning for Health Data,No
+DH 610,Human Genetics and Genetic Data Analysis,No
 DS 203,Programming for Data Science,No
-EC 457,Managerial Economics,Yes
-EE 204,Analog Circuits,No
-EE 224,Digital Systems,No
-EE 229,Signal Processing - I,No
-EE 325,Probability and Random Processes,No
-EE 341,Communication Systems - I,No
-EN 323,Renewable Energy Generation and Storage,No
-ENT602,Technology Venture Creation,No
-ENT606,Developing a Proof of Concept- Basic,No
-ENT609,Marketing & Finance for Entrepreneurs,No
-ENT612,Field Immersion for Researchers and Entrepreneurs,No
-ENT615,Strategy and Leadership for Entrepreneurs,No
-ENT617,Tech-Opportunities Identification,No
-ENT620,AI for Business and Entrepreneurs,No
-ENT623,Fintech Entrepreneurship,No
-ENT625,Branding & Digital Marketing for Entrepreneurs,No
-ES 203,Water and Wastewater Engineering,No
-ES 303,Municipal waste and biomedical waste management,No
-ES 401,Environmental management,No
-HS 459,Cognitive and Psychological Testing: Labs to Life,No
-HS 490,Organizational Behaviour and Implications for Management,No
-MA 403,Real Analysis,No
-MA 419,Basic Algebra,No
-ME 209,Thermodynamics,No
-ME 323,Thermal and Chemical processing of materials,No
-MG 401,Marketing Management,No
-MG 402,Human Resource Management,No
-MG 403,Accounting and Finance,No
-MM 219,Structure of Materials,No
-MM 329,Diffusion and Phase Transformations,No
-MM 331,Mechanical Behaviour of Materials,No
-MM 333," Electronic,  Magnetic and Optical Properties of Materials",No
-PH 251, Classical Mechanics,No
-PH 253, Thermal and Statistical Physics,No
-SC 625, Systems Theory,No
-SC 631, Games and Information,No
-SC 639, Mathematical Structures for Control,No
-SC 651, Estimation on Lie Groups,No
-SC 655, Random Processes in Learning and Control,No
-SC 658, Modeling for Aero-Mechanical Systems (MAMS),No
-SC 663, Optimization and Inferenc in Sparse Network Models,No
-SC 664, Active Vibration Control,No
-SI 424, Statistical Inference I,Yes
-SI 427, Probability I,No
-TD 638," Development Perspectives: Ideas,  Approaches  and Theories",No
+DS 303,Introduction to Machine Learning,No
+EE 115,Electrical Machines and Drives,No
+EE 207,Electronic Devices & Circuits,No
+EE 242,Power Electronics and Power Systems,No
+EE 302,Control Systems,No
+EE 309,Microprocessors,No
+EN 410,Energy Management,No
+EN 668,Fundamentals of Nuclear Power,No
+ENT 601,Intellectual Property for Entrepreneurs,No
+ENT 602,Technology Venture Creation,No
+ENT 603,Introduction to Entrepreneurship,No
+ENT 606,Developing a Proof of Concept- Basic,No
+ENT 607,Managing Technological Innovation,No
+ENT 612,Field Immersion for Researchers and Entrepreneurs,No
+ENT 615,Strategy and Leadership for Entrepreneurs,No
+ENT 618,Entrepreneurial Financing and Venture Capital,Yes
+ENT 620,AI for Business and Entrepreneurs,No
+ENT 622,Entrepreneuring by Leveraging University Ecosystems,No
+ENT 625,Branding & Digital Marketing for Entrepreneurs,No
+ES 204,Environmental Chemistry,No
+ES 306,Environment Systems Modeling,No
+ES 458,Environmental Change and Sustainable Development,No
+GNR 402,Introduction to Geographic Information Systems,No
+GNR 408,Mini Project,Yes
+HS 474,Postmodernism and Philosophy,No
+MA 406,General Topology,No
+MA 5106,Introduction to Fourier Analysis,No
+MG 405,Project Management,No
+MG 406,Operations Management,No
+MM 218,Process Kinetics and Transport,No
+MM 222,Electrochemistry of Materials and its Applications,No
+MM 324,Polymer Science and Engineering,No
+PH 252,Introduction to Quantum Mechanics,No
+PH 352,Introduction to Condensed Matter Physics,No
+SC 602,Control of Nonlinear Dynamical Systems,No
+SC 607,Optimization,No
+SC 617,Adaptive Control Theory,No
+SC 645,Intelligent Feedback and Control,No
+SC 646,Distributed Optimization and Machine Learning,No
+SC 650,High Energy Physics and Systems,No
+SC 654,Social learning and herding,No
+SC 660,Data-Driven Control and Optimization,No
+SI 404,Applied Stochastic Processes,No
+SI 527,Introduction to Derivative Pricing,Yes
+SOM 401,Neuro-Operations Management,No
+SOM 405,Public Speaking and Storytelling for Executives,No
+TD 630,Public Policy: Theory and Practice,No

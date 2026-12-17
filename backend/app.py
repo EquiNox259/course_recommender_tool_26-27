@@ -7,12 +7,14 @@ from model.recommender import get_candidate_courses, is_sophomore
 from model.llm_service import LLMService
 from eligibility.rules import recommender as eligibility_recommender, get_core_courses_for_bucket, get_ambiguous_core_slot_options, parse_minor_remark, check_prereq
 import catalogue
+from departments import canonical_department
 from config import FLASK_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, OTP_EXPIRY_SEC, DEV_BYPASS_OTP, FEEDBACK_PATH, GSHEETS_CREDENTIALS_PATH, GSHEETS_SPREADSHEET_NAME, FRONTEND_ORIGIN
 from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC
 import gspread
 import traceback
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import hashlib, hmac
+from datetime import datetime as _datetime, timezone as _timezone
 from functools import wraps
 
 
@@ -295,6 +297,118 @@ def record_query_use(student_id):
     threading.Thread(target=_sync_usage_to_sheet, args=(sid, count), daemon=True).start()
     return count
 
+# ── First-login onboarding tour ───────────────────────────────────────────────
+# One row per student in the "Onboarding" worksheet records the latest tour version that student
+# has seen (finished or skipped). The tour is offered while the recorded version is below
+# ONBOARDING_TOUR_VERSION; bump the constant to show an updated tour to everybody once more.
+# The state is server-side and keyed by student ID, so it needs no cookies, survives cleared
+# browser storage, follows the student across devices, and is independent of the Usage worksheet.
+ONBOARDING_TOUR_VERSION = 1
+_ONBOARDING_OUTCOMES = ("completed", "skipped")
+_ONBOARDING_REFRESH_SEC = 120      # how often an instance re-reads the sheet (other instances may write)
+_local_onboarding = {}             # student id (lower-case) -> tour version last seen
+_onboarding_lock = threading.Lock()
+_onboarding_refresh_lock = threading.Lock()
+_onboarding_last_refresh = 0.0
+_onboarding_sheet = None
+
+def _onboarding_local_path():
+    return os.path.join(DATASET_DIR, "onboarding_local.json")
+
+def _load_onboarding():
+    """(Re)load tour state into memory. Versions only ever move up, so merging is safe."""
+    global _onboarding_last_refresh
+    loaded = {}
+    if _onboarding_sheet is None:
+        # Local fallback file for offline/dev testing
+        local_path = _onboarding_local_path()
+        if os.path.exists(local_path):
+            try:
+                with open(local_path, 'r', encoding='utf-8') as f:
+                    for sid, val in json.load(f).items():
+                        loaded[str(sid).strip().lower()] = int(val)
+            except Exception as e:
+                print(f"[ERROR] Failed to load local onboarding file: {e}")
+    else:
+        try:
+            for r in _onboarding_sheet.get_all_records():
+                sid = str(r.get("Student ID", "")).strip().lower()
+                if sid:
+                    try:
+                        loaded[sid] = max(loaded.get(sid, 0), int(r.get("Tour Version") or 0))
+                    except (TypeError, ValueError):
+                        pass
+        except Exception as e:
+            print(f"[ERROR] Failed to load onboarding state from Google Sheet: {e}")
+            return
+    with _onboarding_lock:
+        for sid, ver in loaded.items():
+            if ver > _local_onboarding.get(sid, 0):
+                _local_onboarding[sid] = ver
+    _onboarding_last_refresh = time.time()
+    print(f"[SUCCESS] Loaded {len(loaded)} onboarding records.")
+
+def _maybe_refresh_onboarding():
+    """Cheap staleness guard so several server instances converge without a sheet read per login."""
+    if _onboarding_sheet is None or time.time() - _onboarding_last_refresh < _ONBOARDING_REFRESH_SEC:
+        return
+    if _onboarding_refresh_lock.acquire(blocking=False):
+        try:
+            _load_onboarding()
+        finally:
+            _onboarding_refresh_lock.release()
+
+def has_seen_tour(student_id):
+    sid = str(student_id).strip().lower()
+    with _onboarding_lock:
+        if _local_onboarding.get(sid, 0) >= ONBOARDING_TOUR_VERSION:
+            return True
+    _maybe_refresh_onboarding()
+    with _onboarding_lock:
+        return _local_onboarding.get(sid, 0) >= ONBOARDING_TOUR_VERSION
+
+def _sync_onboarding_to_sheet(student_id, version, outcome):
+    if _onboarding_sheet is None:
+        local_path = _onboarding_local_path()
+        try:
+            with _onboarding_lock:
+                data = {}
+                if os.path.exists(local_path):
+                    with open(local_path, 'r', encoding='utf-8') as f:
+                        content = f.read().strip()
+                        if content:
+                            data = json.loads(content)
+                data[student_id] = version
+                with open(local_path, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, indent=2)
+            print(f"[SUCCESS] Saved tour state for {student_id} to local JSON file.")
+        except Exception as e:
+            print(f"[ERROR] Failed to save tour state for {student_id} to local JSON: {e}")
+        return
+    try:
+        stamp = _datetime.now(_timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        cell = next((c for c in _onboarding_sheet.findall(student_id, in_column=1)
+                     if str(c.value).strip().lower() == student_id), None)
+        if cell:
+            _onboarding_sheet.batch_update([{"range": f"B{cell.row}:D{cell.row}",
+                                             "values": [[version, outcome, stamp]]}])
+        else:
+            _onboarding_sheet.append_row([student_id, version, outcome, stamp])
+        print(f"[SUCCESS] Synced tour state for {student_id} to Google Sheet.")
+    except Exception as e:
+        print(f"[ERROR] Failed to sync tour state for {student_id} to sheet: {e}")
+
+def record_tour_seen(student_id, outcome):
+    """Mark the current tour version as seen. Idempotent: repeat calls cause no extra sheet writes."""
+    sid = str(student_id).strip().lower()
+    with _onboarding_lock:
+        if _local_onboarding.get(sid, 0) >= ONBOARDING_TOUR_VERSION:
+            return False
+        _local_onboarding[sid] = ONBOARDING_TOUR_VERSION
+    threading.Thread(target=_sync_onboarding_to_sheet,
+                     args=(sid, ONBOARDING_TOUR_VERSION, outcome), daemon=True).start()
+    return True
+
 try:
     _gc = gspread.service_account(filename=GSHEETS_CREDENTIALS_PATH)
     _sh = _gc.open(GSHEETS_SPREADSHEET_NAME)
@@ -316,16 +430,34 @@ try:
         _usage_sheet = _sh.add_worksheet(title="Usage", rows="1000", cols="2")
         _usage_sheet.append_row(["Student ID", "Query Count"])
         print(f"[SUCCESS] Created Usage worksheet.")
-        
+
+    try:
+        _onboarding_sheet = _sh.worksheet("Onboarding")
+        print(f"[SUCCESS] Connected to Onboarding worksheet.")
+    except gspread.exceptions.WorksheetNotFound:
+        try:
+            _onboarding_sheet = _sh.add_worksheet(title="Onboarding", rows="2000", cols="4")
+            _onboarding_sheet.append_row(["Student ID", "Tour Version", "Outcome", "Timestamp (UTC)"])
+            print(f"[SUCCESS] Created Onboarding worksheet.")
+        except Exception as e:
+            print(f"[WARNING] Could not create Onboarding worksheet; tour state kept locally: {e}")
+            _onboarding_sheet = None
+    except Exception as e:
+        print(f"[WARNING] Could not open Onboarding worksheet; tour state kept locally: {e}")
+        _onboarding_sheet = None
+
     _load_violations_from_sheet()
     _load_usage_from_sheet()
+    _load_onboarding()
 except Exception as e:
     print(f"[WARNING] Failed to connect to Google Sheets: {e}")
     _feedback_sheet = None
     _violations_sheet = None
     _usage_sheet = None
+    _onboarding_sheet = None
     _load_violations_from_sheet()
     _load_usage_from_sheet()
+    _load_onboarding()
 
 
 def fetch_automatic_student_history(student_id):
@@ -667,7 +799,7 @@ def api_core_slot_options():
     student_id = request.student_id
     degree     = data.get("degree", "")
     year       = data.get("year", "")
-    department = data.get("department", "")
+    department = canonical_department(data.get("department", ""))
     if not degree or not year or not department:
         return jsonify({"courses": []})
     automated_history = [] if request.is_guest else (fetch_automatic_student_history(student_id) or [])
@@ -694,7 +826,7 @@ def api_recommend():
 
     degree     = data.get("degree", "")
     year       = data.get("year", "")
-    department = data.get("department", "")
+    department = canonical_department(data.get("department", ""))
     interest   = data.get("interest", "")
 
     if not degree or not year or not department:
@@ -865,7 +997,7 @@ def api_recheck_clashes():
     student_id = request.student_id
     degree     = data.get("degree", "")
     year       = data.get("year", "")
-    department = data.get("department", "")
+    department = canonical_department(data.get("department", ""))
     courses    = data.get("courses", [])
     is_minor_mode  = bool(data.get("is_minor_mode", False))
     minor_type_map = data.get("minor_type_map") or {}
@@ -944,7 +1076,7 @@ def api_favourites_info():
     student_id = request.student_id
     degree     = data.get("degree", "")
     year       = data.get("year", "")
-    department = data.get("department", "")
+    department = canonical_department(data.get("department", ""))
     codes      = data.get("codes", [])
 
     if not degree or not year or not department:
@@ -1142,6 +1274,28 @@ def api_sign_out():
     if request.method == "OPTIONS":
         return jsonify({}), 200
     return jsonify({"status": "ok"})
+
+@app.route("/api/onboarding/status", methods=["POST", "OPTIONS"])
+@require_auth
+def api_onboarding_status():
+    """Has this student already seen (finished or skipped) the current first-login tour?"""
+    return jsonify({
+        "tour_seen":    has_seen_tour(request.student_id),
+        "tour_version": ONBOARDING_TOUR_VERSION,
+    })
+
+
+@app.route("/api/onboarding/complete", methods=["POST", "OPTIONS"])
+@require_auth
+def api_onboarding_complete():
+    """Record that the student finished or skipped the tour, so it is never offered again."""
+    data    = request.get_json(silent=True) or {}
+    outcome = str(data.get("outcome") or "completed").strip().lower()
+    if outcome not in _ONBOARDING_OUTCOMES:
+        return jsonify({"error": "Invalid outcome"}), 400
+    record_tour_seen(request.student_id, outcome)
+    return jsonify({"status": "ok"})
+
 
 if __name__ == "__main__":
     app.run(debug=True)
