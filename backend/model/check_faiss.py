@@ -5,8 +5,8 @@ import pandas as pd
 from sentence_transformers import SentenceTransformer
 
 # Load the verified paths
-FAISS_INDEX_PATH = r"./data/course_index_new.faiss"
-COURSE_META_PATH = r"./data/courses_metadata_new.csv"
+FAISS_INDEX_PATH = r"./data/course_index_spring.faiss"
+COURSE_META_PATH = r"./data/courses_metadata_spring.csv"
 
 index = faiss.read_index(FAISS_INDEX_PATH)
 df = pd.read_csv(COURSE_META_PATH)

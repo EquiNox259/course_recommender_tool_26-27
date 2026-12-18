@@ -32,6 +32,7 @@ DEPT_CODE_TO_NAME: dict[str, str] = {
     "CP":   "Motilal Oswal Centre for Capital Markets",
     "CPS":  "Motilal Oswal Centre for Capital Markets",
     "CPO":  "Motilal Oswal Centre for Capital Markets",
+    "MOCCM": "Motilal Oswal Centre for Capital Markets",   # abbreviation used in remarks (course prefix is CP)
     "CS":   "Computer Science and Engineering",
     "CSS":  "Computer Science and Engineering",
     "DE":   "IDC School of Design",
@@ -116,6 +117,7 @@ DEPT_PREFIX_ALIASES: dict[str, list[str]] = {
     "CH":  ["ch", "chem", "chemistry"],
     "CL":  ["cl", "chemical", "chem eng", "chemical engineering"],
     "CM":  ["cm", "cms", "climate studies", "centre for climate studies"],
+    "CP":  ["cp", "cps", "cpo", "moccm", "capital markets", "centre for capital markets", "motilal oswal centre for capital markets"],
     "CS":  ["cs", "cse", "comp sci", "computer science", "computer science and engineering"],
     "DE":  ["de", "dep", "idc", "idc school of design", "design", "industrial design", "industrial design centre"],
     "DH":  ["dh", "kcdh", "digital health", "centre for digital health", "koita centre for digital health"],
