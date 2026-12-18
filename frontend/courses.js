@@ -52,13 +52,13 @@ const DEPARTMENTS = [
   'Aerospace Engineering', 'Biosciences and Bioengineering', 'Chemical Engineering', 'Chemistry',
   'Civil Engineering', 'Computer Science and Engineering', 'Earth Sciences', 'Economics',
   'Electrical Engineering', 'Energy Science and Engineering', 'Engineering Physics',
-  'Environmental Science and Engineering', 'Humanities & Social Science',
+  'Environmental Science and Engineering', 'Humanities and Social Sciences',
   'Industrial Engineering and Operations Research', 'Mathematics', 'Mechanical Engineering',
   'Metallurgical Engineering and Materials Science',
 ];
 
 /* ── State ─────────────────────────────────────────────────────── */
-let COURSES = [], BY_ID = {}, DEPTS = [], SLOTS = [], DESC = null;
+let COURSES = [], BY_ID = {}, DEPTS = [], SLOTS = [], BATCH_YEARS = [], ONLY_DEPTS = [], MINOR_BRANCHES = [], DESC = null;
 let STATUSES = null;                          // course id -> [status, reason] when signed in
 const F = freshFilters();
 let VIEW = [], shown = 0;
@@ -67,7 +67,8 @@ const profile = readProfile();
 
 function freshFilters(sort) {
   return { q: '', depts: new Set(), slots: new Set(), grade: 0, graded: false, levels: new Set(),
-           credits: new Set(), types: new Set(), minor: false, status: 'all', sort: sort || 'code' };
+           openYears: new Set(), onlyDept: '', minorDept: '', minorM: false, minorBasket: false,
+           credits: new Set(), types: new Set(), status: 'all', sort: sort || 'code' };
 }
 
 function readSession() {
@@ -135,10 +136,13 @@ async function load() {
   $('cx-error').hidden = true;
   skeletons(9);
   try {
-    const cat = await getJSON('/api/catalogue');
+    const cat = await getJSON('/api/catalogue?v=2');
     COURSES = cat.courses;
     DEPTS = cat.departments;
     SLOTS = cat.slots;
+    BATCH_YEARS = cat.batch_years || ['2025', '2024', '2023', '2022'];
+    ONLY_DEPTS = cat.only_depts || [];
+    MINOR_BRANCHES = cat.minor_branches || [];
     const deptName = Object.fromEntries(DEPTS.map(d => [d.id, d.name]));
     COURSES.forEach(c => {
       BY_ID[c.id] = c;
@@ -235,10 +239,31 @@ function matches(c, skip) {
     if (F.graded && c.aa_ab == null) return false;
   }
   if (skip !== 'level' && F.levels.size && !F.levels.has(c.level >= 700 ? 700 : c.level)) return false;
+  if (skip !== 'open') {
+    if (F.openYears.size && !(c.open_years || []).some(y => F.openYears.has(y))) return false;
+    if (F.onlyDept) {
+      const targetDept = F.onlyDept === '__MY__' ? canonDept(profile.department) : F.onlyDept;
+      if (!targetDept || !(c.only_depts || []).includes(targetDept)) return false;
+    }
+  }
+  if (skip !== 'minor') {
+    const anyMinorFilter = F.minorDept || F.minorM || F.minorBasket;
+    if (anyMinorFilter) {
+      if (F.minorDept && !(c.minor_branches || []).includes(F.minorDept)) return false;
+      if (F.minorM && F.minorBasket) {
+        if (!c.minor_m && !c.minor_basket) return false;
+      } else if (F.minorM) {
+        if (!c.minor_m) return false;
+      } else if (F.minorBasket) {
+        if (!c.minor_basket) return false;
+      } else if (!c.minor) {
+        return false;
+      }
+    }
+  }
   if (skip !== 'more') {
     if (F.credits.size && !F.credits.has(creditBucket(c.credits))) return false;
     if (F.types.size && !F.types.has(c.type)) return false;
-    if (F.minor && !c.minor) return false;
   }
   if (F.status !== 'all') {
     const st = statusOf(c);
@@ -282,12 +307,66 @@ function apply() {
   $('cx-count').innerHTML = `<b>${fmtInt(VIEW.length)}</b> ${VIEW.length === 1 ? 'course' : 'courses'}` +
     (VIEW.length !== COURSES.length ? ` of ${fmtInt(COURSES.length)}` : '');
   $('cx-clear').hidden = !active;
+  $('cx-export').hidden = VIEW.length === 0;
   $('cx-empty').hidden = VIEW.length > 0;
+}
+
+function csvCell(v) {
+  const s = String(v ?? '');
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function exportCSV() {
+  if (!VIEW.length) return;
+  const cols = [
+    'Course Code', 'Course Name', 'Department', 'Credits', 'Type', 'Level',
+    'Slots', 'Instructors', 'Class Size', 'AA/AB %', 'Pure M-tag', 'Minor Basket',
+  ];
+  if (STATUSES) cols.push('Eligibility', 'Eligibility Note');
+  const rows = [cols.map(csvCell).join(',')];
+  for (const c of VIEW) {
+    const line = [
+      c.code,
+      c.name,
+      c.deptName || c.dept,
+      c.credits,
+      c.type || '',
+      c.level || '',
+      c.slots.filter(Boolean).join('; '),
+      (c.people || []).join('; '),
+      c.size != null ? c.size : '',
+      c.aa_ab != null ? Math.round(c.aa_ab) + '%' : '',
+      c.minor_m ? 'Yes' : 'No',
+      (c.minor_branches || []).join('; '),
+    ];
+    if (STATUSES) {
+      const st = statusOf(c);
+      line.push(st ? STATUS[st[0]].label : '', st ? (st[1] || '') : '');
+    }
+    rows.push(line.map(csvCell).join(','));
+  }
+  const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `courses_${VIEW.length}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function canonDept(d) {
+  if (!d) return '';
+  if (d === 'Humanities & Social Science' || d === 'Humanities and Social Science') return 'Humanities and Social Sciences';
+  if (d === 'Applied Geophysics') return 'Earth Sciences';
+  return d;
 }
 
 function activeCount() {
   return F.depts.size + F.slots.size + (F.grade ? 1 : 0) + (F.graded ? 1 : 0) + F.levels.size +
-         F.credits.size + F.types.size + (F.minor ? 1 : 0) + (F.status !== 'all' ? 1 : 0);
+         F.openYears.size + (F.onlyDept ? 1 : 0) + (F.minorDept ? 1 : 0) + (F.minorM ? 1 : 0) + (F.minorBasket ? 1 : 0) +
+         F.credits.size + F.types.size + (F.status !== 'all' ? 1 : 0);
 }
 
 function more() {
@@ -335,7 +414,7 @@ function card(c, i) {
     <div class="cx-card-top"><span class="cx-code">${esc(c.code)}</span>${statusChip(c)}</div>
     <div class="cx-name">${esc(c.name)}</div>
     <div class="cx-card-foot">
-      <span class="cx-facts"><span class="cx-tag">${esc(c.dept)}</span><span>${esc(slotText(c))}</span><span>${c.credits} cr</span></span>
+      <span class="cx-facts"><span class="cx-tag">${esc(c.dept)}</span><span>${esc(slotText(c))}</span><span>${c.credits} cr</span>${c.size != null ? `<span title="Class size in last offering">${fmtInt(c.size)} students</span>` : ''}</span>
       ${meter(c, i)}
     </div>`;
   return el;
@@ -360,7 +439,6 @@ function divisionsHTML(c, full) {
       <span class="cx-div-label">${esc(d.label)}</span>
       <span class="cx-div-line"><i class="ti ti-clock"></i>${d.slot ? 'Slot ' + esc(d.slot) + (d.time ? ' · ' + esc(d.time) : '') : 'No fixed slot'}</span>
       <span class="cx-div-line"><i class="ti ti-user"></i>${esc(d.instructors.join(', ') || 'Instructor not listed')}</span>
-      ${full && c.who === 'Depends on the division' && d.who ? `<span class="cx-div-line"><i class="ti ti-lock-open"></i>${esc(d.who)}</span>` : ''}
     </div>`).join('');
   const extra = !full && c.divisions.length > 3 ? `<div class="cx-d-sub">+ ${c.divisions.length - 3} more divisions</div>` : '';
   return rows + extra;
@@ -390,8 +468,15 @@ function callout(c) {
 }
 
 function factsHTML(c) {
-  const facts = [`${c.credits} credits`, c.type, c.level ? `${c.level}-level` : '', c.minor ? 'Minor division' : '', c.hd ? 'High demand' : '']
-    .filter(Boolean).map(f => `<span class="cx-tag">${esc(f)}</span>`).join('');
+  const facts = [
+    `${c.credits} credits`,
+    c.type,
+    c.level ? `${c.level}-level` : '',
+    c.size != null ? `${fmtInt(c.size)} students` : '',
+    c.minor_m ? 'Pure M-tag' : '',
+    c.minor_basket ? 'Minor basket' : '',
+    c.hd ? 'High demand' : '',
+  ].filter(Boolean).map(f => `<span class="cx-tag">${esc(f)}</span>`).join('');
   return `<div class="cx-d-facts">${facts}</div>`;
 }
 
@@ -410,7 +495,6 @@ function showPeek(el) {
     ${callout(c)}
     <div class="cx-d-sec">${divisionsHTML(c, false)}</div>
     <div class="cx-d-sec"><div class="cx-d-label">Grading</div>${gradesHTML(c, false)}</div>
-    <div class="cx-d-sec"><div class="cx-d-label">Who can register</div><div class="cx-d-text">${esc(c.who)}</div></div>
     ${desc ? `<div class="cx-d-sec"><div class="cx-d-label">About</div><div class="cx-d-text cx-d-muted cx-d-clamp">${esc(desc)}</div></div>` : ''}
     <div class="cx-peek-hint">Click for full details</div>`;
   const r = el.getBoundingClientRect();
@@ -489,7 +573,7 @@ function openSheet(id, from) {
       ${callout(c)}
       <div class="cx-d-sec"><div class="cx-d-label">${c.divisions.length > 1 ? 'Divisions' : 'Schedule'}</div>${divisionsHTML(c, true)}</div>
       <div class="cx-d-sec"><div class="cx-d-label">Grading in past offerings</div>${gradesHTML(c, true)}</div>
-      <div class="cx-d-sec"><div class="cx-d-label">Who can register</div><div class="cx-d-text">${esc(c.who)}</div></div>
+      ${(c.minor_branches || []).length ? `<div class="cx-d-sec"><div class="cx-d-label">Minor basket</div><div class="cx-d-text">${esc(c.minor_branches.join(', '))}</div></div>` : ''}
       <div class="cx-d-sec"><div class="cx-d-label">About the course</div>
         <div class="cx-d-text cx-d-muted" id="cx-sheet-desc">${desc === null ? 'Loading…' : esc(desc || 'No description available.')}</div></div>
       ${c.category ? `<div class="cx-d-sec"><div class="cx-d-label">Category</div><div class="cx-d-text">${esc(c.category)}</div></div>` : ''}
@@ -558,12 +642,18 @@ let popKind = null, popAnchor = null;
 function pillDefs() {
   const sortList = STATUSES ? [SORT_ELIG, ...SORTS] : SORTS;
   const sortLabel = (sortList.find(s => s.id === F.sort) || SORTS[0]).label;
+  const openN = F.openYears.size + (F.onlyDept ? 1 : 0);
+  const minorN = (F.minorDept ? 1 : 0) + (F.minorM ? 1 : 0) + (F.minorBasket ? 1 : 0);
+  const minorLabel = (F.minorM && !F.minorBasket && !F.minorDept) ? 'Pure M-tag'
+    : (F.minorBasket && !F.minorM && !F.minorDept) ? 'Minor basket' : 'Minor';
   return [
     { kind: 'dept',  icon: 'ti-building',  label: 'Department', n: F.depts.size },
+    { kind: 'open',  icon: 'ti-users',     label: 'Open to',    n: openN },
+    { kind: 'minor', icon: 'ti-certificate', label: minorLabel, n: minorN, hideN: minorN === 1 && minorLabel !== 'Minor' },
     { kind: 'slot',  icon: 'ti-clock',     label: 'Slot',       n: F.slots.size },
     { kind: 'grade', icon: 'ti-chart-bar', label: F.grade ? `${F.grade}%+ AA/AB` : 'Grading', n: (F.grade ? 1 : 0) + (F.graded ? 1 : 0), hideN: !!F.grade && !F.graded },
     { kind: 'level', icon: 'ti-stairs',    label: 'Level',      n: F.levels.size },
-    { kind: 'more',  icon: 'ti-adjustments-horizontal', label: 'More', n: F.credits.size + F.types.size + (F.minor ? 1 : 0) },
+    { kind: 'more',  icon: 'ti-adjustments-horizontal', label: 'More', n: F.credits.size + F.types.size },
     { kind: 'sort',  icon: 'ti-arrows-sort', label: 'Sort', value: sortLabel, sort: true },
   ];
 }
@@ -583,7 +673,7 @@ $('cx-pills').addEventListener('click', (e) => {
   openPop(b.dataset.kind, b);
 });
 
-const POP_TITLES = { dept: 'Department', slot: 'Slot', grade: 'Grading', level: 'Level', more: 'More filters', sort: 'Sort by' };
+const POP_TITLES = { dept: 'Department', open: 'Open to', minor: 'Minor courses', slot: 'Slot', grade: 'Grading', level: 'Level', more: 'More filters', sort: 'Sort by' };
 
 function openPop(kind, anchor) {
   hidePeek();
@@ -648,6 +738,51 @@ function renderPop(keepSearch) {
       <div class="cx-opts">${list.map(({ d, n }) => opt(F.depts.has(d.id), d.id + (d.name ? ' · ' + d.name : ''), '',
         n, false, `data-dept="${esc(d.id)}"${n ? '' : ' data-empty'}`)).join('') ||
         '<div class="cx-d-text cx-d-muted" style="padding:8px">No department matches.</div>'}</div>`;
+  } else if (kind === 'open') {
+    const myDept = canonDept(profile.department);
+    const yearOpts = BATCH_YEARS.map(y =>
+      opt(F.openYears.has(y), `Open to ${y} students`, '', countFor('open', c => (c.open_years || []).includes(y)), false, `data-open-year="${esc(y)}"`)
+    ).join('');
+    const myCount = myDept ? countFor('open', c => (c.only_depts || []).includes(myDept)) : null;
+    const myDeptPicker = `<div style="margin-top:8px">
+      <select id="cx-my-dept" class="cx-pop-select" aria-label="My department">
+        <option value="">Pick your department…</option>
+        ${DEPARTMENTS.map(d => `<option${d === myDept ? ' selected' : ''}>${esc(d)}</option>`).join('')}
+      </select></div>`;
+    body = `<div class="cx-group"><div class="cx-d-label">Batch year</div><div class="cx-opts">${yearOpts}</div></div>
+      <div class="cx-group"><div class="cx-d-label">Department-only courses</div><div class="cx-opts">
+        ${opt(F.onlyDept === '__MY__', 'Open to my department students only', myDept || 'Choose your department below', myCount, true, 'data-only-dept="__MY__"')}
+      </div>${!myDept || F.onlyDept === '__MY__' ? myDeptPicker : ''}
+      ${ONLY_DEPTS.length ? `<details style="margin-top:10px"><summary class="cx-d-label" style="cursor:pointer">Other departments only</summary>
+        <div class="cx-opts" style="margin-top:6px">${ONLY_DEPTS.map(d =>
+          opt(F.onlyDept === d.name, `Open to ${d.name} only`, '', countFor('open', c => (c.only_depts || []).includes(d.name)), true, `data-only-dept="${esc(d.name)}"`)
+        ).join('')}</div></details>` : ''}
+      </div>`;
+  } else if (kind === 'minor') {
+    const deptMatch = (c) => !F.minorDept || (c.minor_branches || []).includes(F.minorDept);
+    const deptOpts = MINOR_BRANCHES
+      .map(b => ({
+        name: b.name,
+        n: countFor('minor', c => {
+          if (!(c.minor_branches || []).includes(b.name)) return false;
+          if (F.minorM && F.minorBasket) return c.minor_m || c.minor_basket;
+          if (F.minorM) return c.minor_m;
+          if (F.minorBasket) return c.minor_basket;
+          return c.minor;
+        }),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const mCount = countFor('minor', c => deptMatch(c) && c.minor_m);
+    const bCount = countFor('minor', c => deptMatch(c) && c.minor_basket);
+    body = `<div class="cx-group"><div class="cx-d-label">1. Department of minor</div>
+      <select id="cx-minor-dept" class="cx-pop-select" aria-label="Department of minor">
+        <option value="">All minor departments</option>
+        ${deptOpts.map(d => `<option value="${esc(d.name)}"${d.name === F.minorDept ? ' selected' : ''}>${esc(d.name)} (${fmtInt(d.n)})</option>`).join('')}
+      </select></div>
+      <div class="cx-group"><div class="cx-d-label">2. Course category</div><div class="cx-opts">
+        ${opt(F.minorM, 'Pure M-tag', 'Dedicated M division courses', mCount, false, 'data-minor-m')}
+        ${opt(F.minorBasket, 'Minor basket electives', 'Electives that count toward this minor', bCount, false, 'data-minor-basket')}
+      </div></div>`;
   } else if (kind === 'slot') {
     body = `<div class="cx-chips cx-chips-slot">${SLOTS.map(s => `
       <button type="button" class="cx-chip${F.slots.has(s.id) ? ' is-on' : ''}" data-slot="${esc(s.id)}">
@@ -668,14 +803,13 @@ function renderPop(keepSearch) {
   } else if (kind === 'more') {
     const credits = [...new Set(COURSES.map(c => creditBucket(c.credits)))]
       .sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-    const types = [...new Set(COURSES.map(c => c.type).filter(Boolean))]
+    const badType = (t) => !t || t.startsWith('[') || t.length > 40 || ['[]', 'M', 'S1', 'S2', 'S3', 'S4', 'D1', 'D2'].includes(t);
+    const types = [...new Set(COURSES.map(c => c.type).filter(t => !badType(t)))]
       .sort((a, b) => COURSES.filter(c => c.type === b).length - COURSES.filter(c => c.type === a).length);
     body = `<div class="cx-group"><div class="cx-d-label">Credits</div><div class="cx-chips-row">${credits.map(cr =>
         `<button type="button" class="cx-chip${F.credits.has(cr) ? ' is-on' : ''}" data-credits="${esc(cr)}">${esc(cr)}</button>`).join('')}</div></div>
       <div class="cx-group"><div class="cx-d-label">Course type</div><div class="cx-chips-row">${types.map(t =>
-        `<button type="button" class="cx-chip${F.types.has(t) ? ' is-on' : ''}" data-type="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
-      <div class="cx-group"><button type="button" class="cx-switch${F.minor ? ' is-on' : ''}" data-minor>
-        Has a minor division<span class="cx-switch-track"></span></button></div>`;
+        `<button type="button" class="cx-chip${F.types.has(t) ? ' is-on' : ''}" data-type="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
   } else if (kind === 'sort') {
     const list = STATUSES ? [SORT_ELIG, ...SORTS] : SORTS;
     body = `<div class="cx-opts">${list.map(s => opt(F.sort === s.id, s.label, '', null, true, `data-sort="${s.id}"`)).join('')}</div>`;
@@ -696,6 +830,19 @@ function renderPop(keepSearch) {
     renderPop(s.value);
     const s2 = $('cx-pop-q'); s2.focus(); s2.setSelectionRange(pos, pos);
   });
+  const myDepSel = $('cx-my-dept');
+  if (myDepSel) myDepSel.addEventListener('change', () => {
+    profile.department = myDepSel.value;
+    localStorage.setItem('cx-profile', JSON.stringify({ degree: profile.degree, department: profile.department }));
+    if (profile.department) F.onlyDept = '__MY__';
+    apply(); renderPop(); renderPills();
+    if (session && profile.degree && profile.department) loadEligibility();
+  });
+  const minorDepSel = $('cx-minor-dept');
+  if (minorDepSel) minorDepSel.addEventListener('change', () => {
+    F.minorDept = minorDepSel.value;
+    apply(); renderPop(); renderPills();
+  });
 }
 
 function toggleIn(set, v) { set.has(v) ? set.delete(v) : set.add(v); }
@@ -706,19 +853,24 @@ pop.addEventListener('click', (e) => {
   if ('done' in d) { closePop(); return; }
   if ('reset' in d) {
     if (popKind === 'dept') F.depts.clear();
+    if (popKind === 'open') { F.openYears.clear(); F.onlyDept = ''; }
+    if (popKind === 'minor') { F.minorDept = ''; F.minorM = false; F.minorBasket = false; }
     if (popKind === 'slot') F.slots.clear();
     if (popKind === 'grade') { F.grade = 0; F.graded = false; }
     if (popKind === 'level') F.levels.clear();
-    if (popKind === 'more') { F.credits.clear(); F.types.clear(); F.minor = false; }
+    if (popKind === 'more') { F.credits.clear(); F.types.clear(); }
   }
   else if (d.dept) toggleIn(F.depts, d.dept);
+  else if (d.openYear) toggleIn(F.openYears, d.openYear);
+  else if (d.onlyDept !== undefined) F.onlyDept = (F.onlyDept === d.onlyDept ? '' : d.onlyDept);
+  else if ('minorM' in d) F.minorM = !F.minorM;
+  else if ('minorBasket' in d) F.minorBasket = !F.minorBasket;
   else if (d.slot !== undefined) toggleIn(F.slots, d.slot);
   else if (d.grade !== undefined) F.grade = Number(d.grade);
   else if ('graded' in d) F.graded = !F.graded;
   else if (d.level) toggleIn(F.levels, Number(d.level));
   else if (d.credits) toggleIn(F.credits, d.credits);
   else if (d.type) toggleIn(F.types, d.type);
-  else if ('minor' in d) F.minor = !F.minor;
   else if (d.sort) { F.sort = d.sort; apply(); closePop(); window.scrollTo({ top: Math.min(window.scrollY, gridTop()), behavior: 'smooth' }); return; }
   else return;
   apply();
@@ -758,6 +910,7 @@ function clearAll() {
   renderPills(); renderMe(); apply();
 }
 $('cx-clear').addEventListener('click', clearAll);
+$('cx-export').addEventListener('click', exportCSV);
 $('cx-empty-clear').addEventListener('click', clearAll);
 
 function gridTop() { return $('cx-grid').getBoundingClientRect().top + window.scrollY - 200; }

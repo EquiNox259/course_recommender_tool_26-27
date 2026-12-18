@@ -303,7 +303,7 @@ def record_query_use(student_id):
 # ONBOARDING_TOUR_VERSION; bump the constant to show an updated tour to everybody once more.
 # The state is server-side and keyed by student ID, so it needs no cookies, survives cleared
 # browser storage, follows the student across devices, and is independent of the Usage worksheet.
-ONBOARDING_TOUR_VERSION = 1
+ONBOARDING_TOUR_VERSION = 2
 _ONBOARDING_OUTCOMES = ("completed", "skipped")
 _ONBOARDING_REFRESH_SEC = 120      # how often an instance re-reads the sheet (other instances may write)
 _local_onboarding = {}             # student id (lower-case) -> tour version last seen
@@ -1218,7 +1218,7 @@ def _cached_json_response(name, build):
         resp.headers["Content-Encoding"] = "gzip"
     resp.headers["Vary"] = "Accept-Encoding"
     resp.headers["ETag"] = etag
-    resp.headers["Cache-Control"] = "public, max-age=3600"
+    resp.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
     return resp
 
 @app.route("/api/catalogue", methods=["GET"])

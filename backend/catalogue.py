@@ -13,8 +13,8 @@ from collections import defaultdict
 import pandas as pd
 
 import eligibility.rules as rules
-from config import SEMESTER, ACADEMIC_YEAR_START, PREREG_MODE, RUNNING_COURSES_PATH, GRADES_SOURCES
-from departments import DEPT_ABBREVS, DEPARTMENT_TO_CODE
+from config import SEMESTER, ACADEMIC_YEAR_START, PREREG_MODE, RUNNING_COURSES_PATH, MINOR_COURSES_PATH, GRADES_SOURCES
+from departments import DEPT_ABBREVS, DEPARTMENT_TO_CODE, DEPT_CODE_TO_NAME, canonical_department
 
 # Prefix -> department name, only where the repo already names it (LLM prompt and department tables).
 # 'ES' is left unnamed on purpose: its meaning differs between the eligibility rules and the recommender.
@@ -32,6 +32,16 @@ _PREFIX_NAMES.pop('ES', None)
 
 _DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
 _GRADE_BANDS = ['AA', 'AB', 'BB', 'BC', 'CC', 'CD', 'DD', 'FF']
+_VALID_CODE_RE = re.compile(r'^[A-Z]{2,5}\d{2,4}[A-Z]?$')
+_BAD_TYPES = {'', '[]', 'M', 'S1', 'S2', 'S3', 'S4', 'D1', 'D2', 'nan', 'None'}
+_UG_DEGREES = ('B.Tech.', 'Dual Degree (B.Tech. + M.Tech.)', 'B.S.')
+
+
+def _clean_course_type(raw):
+    s = str(raw or '').strip()
+    if not s or s in _BAD_TYPES or s.startswith('[') or len(s) > 40:
+        return ''
+    return s
 
 
 def _hhmm(minutes):
@@ -102,79 +112,116 @@ def _terms(code):
     return out
 
 
-def _restriction_summary(raw):
-    """
-    Plain-language reading of the sheet's Restriction column, for display only
-    (a signed-in student's own status comes from the eligibility engine).
-    """
+def _parse_restriction_rows(raw):
+    """Parse one cell of the Restrictions column into [(year, dept, degree, action), ...]."""
     if raw is None or (isinstance(raw, float) and pd.isna(raw)):
-        return "Open to all"
+        return []
     text = str(raw).strip()
     if not text or text in ('[]', 'No restrictions', 'nan'):
-        return "Open to all"
+        return []
     try:
         cols = ast.literal_eval(text)
-        rows = list(zip(*cols))          # (year, department, degree, Allowed/Deny, overridable)
+        if not isinstance(cols, list) or len(cols) < 4:
+            return []
+        return [
+            (str(r[0]).strip(), canonical_department(str(r[1]).strip()), str(r[2]).strip(), str(r[3]).strip())
+            for r in zip(*cols)
+        ]
     except Exception:
-        return "Restricted"
+        return []
+
+
+def _div_allows(rows, year, dept, degree):
+    """Evaluate whether a division's restriction rows allow (year, dept, degree)."""
     if not rows:
-        return "Open to all"
-
-    def is_all(r):
-        return all(str(v) == 'ALL' for v in r[:3])
-
-    def describe(group):
-        dept, degree = group
-        parts = [p for p in (dept, degree) if p != 'ALL']
-        return ' · '.join(parts)
-
-    allowed, denied = defaultdict(list), defaultdict(list)
-    deny_rest = False
-    for r in rows:
-        year, dept, degree, action = (str(v) for v in r[:4])
-        if is_all(r):
-            deny_rest = deny_rest or action == 'Deny'
+        return True
+    deny_all = False
+    matched_allow = False
+    matched_deny = False
+    for yr, dp, deg, act in rows:
+        if yr == 'ALL' and dp == 'ALL' and deg == 'ALL':
+            if act == 'Deny':
+                deny_all = True
             continue
-        (allowed if action == 'Allowed' else denied)[(dept, degree)].append(year)
+        if (yr == 'ALL' or yr == year) and (dp == 'ALL' or dp == dept) and (deg == 'ALL' or deg == degree):
+            if act == 'Allowed':
+                matched_allow = True
+            elif act == 'Deny':
+                matched_deny = True
+    if matched_allow:
+        return True
+    if matched_deny:
+        return False
+    return not deny_all
 
-    def phrase(groups):
-        out = []
-        for g, years in groups.items():
-            label = describe(g)
-            yrs = sorted({y for y in years if y != 'ALL'})
-            if yrs:
-                label = (label + ' · ' if label else '') + 'batch ' + ', '.join(yrs)
-            out.append(label or 'everyone')
-        return '; '.join(out)
 
-    if allowed and deny_rest:
-        return "Only for " + phrase(allowed)
-    if denied and not allowed:
-        return "Not for " + phrase(denied)
-    if deny_rest and not allowed:
-        return "Closed for registration"
-    if allowed or denied:
-        return "Restricted for some students"
-    return "Open to all"
+def _course_audience(sheet_rows, batch_years):
+    """
+    Compute structured audience filters for a course from its divisions' Restrictions cells:
+      - open_years: batch years where at least one division is open to general UG students
+      - only_depts: canonical department name(s) if every allowed rule restricts to specific dept(s)
+    """
+    parsed = [_parse_restriction_rows(r.get('Restrictions') or r.get('Restriction')) for r in sheet_rows]
+    if not parsed:
+        return list(batch_years), []
+
+    open_years = []
+    for y in batch_years:
+        if any(any(_div_allows(rows, y, '__GENERAL__', deg) for deg in _UG_DEGREES) for rows in parsed):
+            open_years.append(y)
+
+    # A course is "only for <dept(s)>" when every division has a catch-all Deny and
+    # all Allowed rows name specific department(s) (no dept == 'ALL' allowed rows).
+    only_depts = set()
+    all_dept_locked = True
+    for rows in parsed:
+        if not rows:
+            all_dept_locked = False
+            break
+        deny_all = any(yr == 'ALL' and dp == 'ALL' and deg == 'ALL' and act == 'Deny' for yr, dp, deg, act in rows)
+        allow_rows = [r for r in rows if r[3] == 'Allowed']
+        if not deny_all or not allow_rows or any(r[1] == 'ALL' for r in allow_rows):
+            all_dept_locked = False
+            break
+        for r in allow_rows:
+            only_depts.add(r[1])
+    return open_years, (sorted(only_depts) if all_dept_locked else [])
+
+
+def _load_minor_basket():
+    """course id -> sorted list of minor programme names from ASC_Minor_Courses.csv."""
+    basket = defaultdict(set)
+    try:
+        dm = pd.read_csv(MINOR_COURSES_PATH).fillna('')
+        for _, r in dm.iterrows():
+            cid = str(r.get('Course Code', '')).replace(' ', '').upper().strip()
+            branch = canonical_department(str(r.get('Branch', '')).strip())
+            if cid and branch:
+                basket[cid].add(branch)
+    except Exception:
+        pass
+    return {cid: sorted(branches) for cid, branches in basket.items()}
 
 
 def _build():
     df = pd.read_csv(RUNNING_COURSES_PATH).fillna('')
+    minor_basket_map = _load_minor_basket()
+    batch_years = [str(ACADEMIC_YEAR_START - k) for k in range(1, 5)]
+
     first_row = {}   # course id -> its first regular row (its first minor row if it has no regular one)
+    rows_by_course = defaultdict(list)
     for _, r in df.iterrows():
         cid = str(r['Course Code']).replace(' ', '').upper().strip()
-        if not cid:
+        if not cid or not _VALID_CODE_RE.match(cid):
             continue
+        rows_by_course[cid].append(r)
         is_minor = str(r.get('Division', '')).strip() == 'M'
         if cid not in first_row or (first_row[cid][1] and not is_minor):
             first_row[cid] = (r, is_minor)
     first_row = {cid: r for cid, (r, _) in first_row.items()}
-    # Sheet rows per course in sheet order: the same order rules.course_divisions lists the divisions in
-    rows_by_course = defaultdict(list)
-    for _, r in df.iterrows():
-        rows_by_course[str(r['Course Code']).replace(' ', '').upper().strip()].append(r)
 
     courses, prefix_counts, slot_counts, descriptions = [], defaultdict(int), defaultdict(int), {}
+    only_dept_counts, minor_branch_counts = defaultdict(int), defaultdict(int)
     for cid, divs in rules.course_divisions.items():
         row = first_row.get(cid)
         if row is None:
@@ -182,16 +229,27 @@ def _build():
         prefix = re.match(r'[A-Z]+', cid).group(0) if re.match(r'[A-Z]+', cid) else ''
         sheet_rows = rows_by_course.get(cid, [])
         divisions = []
-        for i, d in enumerate(divs):
+        for d in divs:
             divisions.append({
                 "label":       d['label'],
                 "minor":       d['is_minor'],
                 "slot":        d['slot_num'] or '',
                 "time":        _slot_time(d['slot_num']),
                 "instructors": _instructors(d['instructor']),
-                "who":         _restriction_summary(sheet_rows[i].get('Restriction')) if i < len(sheet_rows) else '',
             })
-        whos = {d['who'] for d in divisions if d['who']}
+        open_years, only_depts = _course_audience(sheet_rows, batch_years)
+        for dp in only_depts:
+            only_dept_counts[dp] += 1
+        minor_m = any(d['is_minor'] for d in divs)
+        minor_branches = list(minor_basket_map.get(cid, []))
+        minor_basket = bool(minor_branches)
+        if minor_m:
+            own_dept = DEPT_CODE_TO_NAME.get(prefix)
+            if own_dept and own_dept not in minor_branches:
+                minor_branches = sorted(set(minor_branches) | {own_dept})
+        for mb in minor_branches:
+            minor_branch_counts[mb] += 1
+
         slot_groups = sorted({_slot_group(d['slot_num']) for d in divs})
         for s in slot_groups:
             slot_counts[s] += 1
@@ -201,22 +259,26 @@ def _build():
         desc = str(row.get('Description', '')).strip()
         descriptions[cid] = desc[:1500] + ('…' if len(desc) > 1500 else '')
         courses.append({
-            "id":        cid,
-            "code":      str(row['Course Code']).strip(),
-            "name":      rules._course_name_map.get(cid) or str(row.get('Course Name', '')).strip(),
-            "dept":      prefix,
-            "credits":   rules.course_meta.get(cid, {}).get('credits', 0),
-            "type":      str(row.get('Course Type', '')).strip(),
-            "category":  str(row.get('Course Category', '')).strip().rstrip('.'),
-            "level":     _level(cid),
-            "divisions": divisions,
-            "slots":     slot_groups,
-            "minor":     any(d['is_minor'] for d in divs),
-            "terms":     terms,
-            "aa_ab":     latest['aa_ab'] if latest else None,
-            "size":      latest['total'] if latest else None,
-            "who":       whos.pop() if len(whos) == 1 else ("Depends on the division" if whos else "Open to all"),
-            "hd":        bool(PREREG_MODE and cid in rules.high_demand_codes),
+            "id":             cid,
+            "code":           str(row['Course Code']).strip(),
+            "name":           rules._course_name_map.get(cid) or str(row.get('Course Name', '')).strip(),
+            "dept":           prefix,
+            "credits":        rules.course_meta.get(cid, {}).get('credits', 0),
+            "type":           _clean_course_type(row.get('Course Type', '')),
+            "category":       str(row.get('Course Category', '')).strip().rstrip('.'),
+            "level":          _level(cid),
+            "divisions":      divisions,
+            "slots":          slot_groups,
+            "minor":          bool(minor_m or minor_basket),
+            "minor_m":        minor_m,
+            "minor_basket":   minor_basket,
+            "minor_branches": minor_branches,
+            "open_years":     open_years,
+            "only_depts":     only_depts,
+            "terms":          terms,
+            "aa_ab":          latest['aa_ab'] if latest else None,
+            "size":           latest['total'] if latest else None,
+            "hd":             bool(PREREG_MODE and cid in rules.high_demand_codes),
         })
     courses.sort(key=lambda c: c['id'])
 
@@ -231,13 +293,20 @@ def _build():
             })
     depts = [{"id": p, "name": _PREFIX_NAMES.get(p, ''), "count": n}
              for p, n in sorted(prefix_counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    only_dept_list = [{"name": d, "count": n}
+                      for d, n in sorted(only_dept_counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    minor_branch_list = [{"name": b, "count": n}
+                         for b, n in sorted(minor_branch_counts.items(), key=lambda kv: (-kv[1], kv[0]))]
     return descriptions, {
-        "semester":    SEMESTER,
-        "year":        f"{ACADEMIC_YEAR_START}–{(ACADEMIC_YEAR_START + 1) % 100:02d}",
-        "courses":     courses,
-        "departments": depts,
-        "slots":       slot_info,
-        "grade_terms": [label for label, _ in GRADES_SOURCES],
+        "semester":       SEMESTER,
+        "year":           f"{ACADEMIC_YEAR_START}–{(ACADEMIC_YEAR_START + 1) % 100:02d}",
+        "batch_years":    batch_years,
+        "courses":        courses,
+        "departments":    depts,
+        "only_depts":     only_dept_list,
+        "minor_branches": minor_branch_list,
+        "slots":          slot_info,
+        "grade_terms":    [label for label, _ in GRADES_SOURCES],
     }
 
 

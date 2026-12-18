@@ -57,7 +57,10 @@
 
   <div class="cx-meta">
     <span class="cx-count" id="cx-count" aria-live="polite"></span>
-    <button type="button" class="cx-clear" id="cx-clear" hidden>Clear filters</button>
+    <div class="cx-meta-actions">
+      <button type="button" class="cx-export" id="cx-export" hidden><i class="ti ti-download" aria-hidden="true"></i>Export CSV</button>
+      <button type="button" class="cx-clear" id="cx-clear" hidden>Clear filters</button>
+    </div>
   </div>
 
   <div class="cx-grid" id="cx-grid" aria-busy="true"></div>
