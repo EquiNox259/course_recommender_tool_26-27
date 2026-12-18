@@ -988,8 +988,9 @@ def check_prereg_round(course_code, degree, year, department):
         return None
     if any(_criteria_row_matches(r, degree, year, department) for r in rows):
         return 'Valid'
-    return (f'Not eligible for this {prereg_round_of.get(code, "")} course under the current Pre-Registration Criteria.'.replace("  ", " ")
-            + ' ' + _criteria_rejection_detail(rows, degree, year, department)).strip()
+
+    _detail = _criteria_rejection_detail(rows, degree, year, department).strip()
+    return _detail or f'Not eligible for this {prereg_round_of.get(code, "")} course under the current Pre-Registration Criteria.'.replace("  ", " ")
 
 
 def in_prereg_html(course_code):

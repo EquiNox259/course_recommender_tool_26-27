@@ -102,8 +102,8 @@
         </ul>
         <p>
           The final recommendation score is a <strong>weighted sum</strong> of PS
-          and ISS, with the weights controlled by a set of options sothat you can tune
-          the balance to your preference. After scoring, every candidate course is
+          and ISS (plus a grading score whenever you ask for easy grading), with the weights
+          set automatically by what your search asks for. After scoring, every candidate course is
           passed through a multi-layer eligibility engine before being shown.
         </p>
         <div class="doc-infobox">
@@ -129,6 +129,17 @@
           <li><strong>Easy grading:</strong> Easy grading machine learning courses, easy grading ABC department courses, Good grading statistics courses</li>
           <li><strong>Excluding departments:</strong> Machine learning courses excluding ABC department, Robotics courses but don't recommend ABC department, AI courses except ABC department</li>
           <li><strong>Excluding specific courses:</strong> Machine learning courses excluding XY 123, Power systems excluding XY 123, Statistics courses except XY123</li>
+          <li><strong>Popular courses:</strong> Popular courses related to Data Analysis, Trending courses in Economics</li>
+          <li><strong>By course code:</strong> XY 123 (shows that course, if it is available to you)</li>
+          <li><strong>Similar courses:</strong> Courses like XY 123, Courses similar to XY 123</li>
+          <li><strong>By credits:</strong> 6 credit courses, 3 or 4 credit courses, At least 6 credits, Under 6 credits</li>
+          <li><strong>By level:</strong> 200 level courses, 3xx and 4xx courses, PG level courses, UG only courses</li>
+          <li><strong>By time slot:</strong> Courses in slot 6, Courses in slot 8 or 9, Not in slot 1, No 8 am classes, No evening classes</li>
+          <li><strong>By day:</strong> No Friday classes, Courses on Monday, Only Tuesday and Thursday courses</li>
+          <li><strong>By instructor:</strong> Courses taught by Prof. Sunthar, Courses not taught by Mani Bhushan</li>
+          <li><strong>By course type:</strong> Lab courses, Theory or seminar courses, No labs, No projects or seminars</li>
+          <li><strong>By semester duration:</strong> Half-semester courses, First-half courses, Second-half courses, Full-semester courses</li>
+          <li><strong>Common minor courses:</strong> Courses common to the CS and EE minors</li>
         </ul>
 
         <h3>Mix Multiple Filters</h3>
@@ -143,16 +154,13 @@
           <li>Good grading Manufacturing courses from Mechanical Engineering</li>
           <li>Statistics courses excluding Mathematics department</li>
           <li>CMInDS minor courses on Applications with easy grading</li>
+          <li>Popular and easy grading courses on Data Analysis</li>
+          <li>6 credit CS minor courses with good grading and no Friday classes</li>
+          <li>3 or 4 credit machine learning courses from EE excluding XY 123 with no 8 am slots</li>
+          <li>200 or 300 level lab courses in slot 6</li>
+          <li>Courses taught by Prof. Sunthar</li>
+          <li>Half-semester courses on optimization</li>
         </ul>
-
-        <div class="doc-infobox">
-          <strong>Tip:</strong> You can combine multiple filters in one query.
-          <br>Topic + Department → "EE courses on Power Systems"
-          <br>Minor + Topic → "CS minor courses on AI"
-          <br>Topic + Good Grading → "Easy grading Machine Learning courses"
-          <br>Department + Exclusion → "AI courses from CS excluding EE"
-          <br>Everything Together → "Easy grading CS minor courses on Computer Security excluding XY 123"
-        </div>
       </div>
     </section>
     <!-- ── 2. Score Computation ─────────────────────────────── -->
@@ -236,39 +244,56 @@
       <h3 class="doc-subsection-title" id="final">2.3 Final Score &amp; Recommendation Strategy</h3>
       <div class="doc-body">
         <p>
-          The two scores are independently <strong>min-max normalised</strong> to [0, 1]
+          The scores are independently <strong>min-max normalised</strong> to [0, 1]
            and combined into a single <strong>Final Score
-          (FS)</strong> via a weighted sum. The weight parameter
-          <em>&alpha;</em> can be decided by the student by means of an option set.
+          (FS)</strong> via a weighted sum. The weights are decided
+          <strong>automatically</strong>, based on what your search asks for.
         </p>
       </div>
       <div class="formula-block">
-        $$ FS \;=\; w_{rrf} \cdot \widehat{RRF} \;+\; w_{ps} \cdot \widehat{PS} \qquad w_{rrf} + w_{ps} = 1 $$
+        $$ FS \;=\; w_{rrf} \cdot \widehat{RRF} \;+\; w_{ps} \cdot \widehat{PS} \;+\; w_{g} \cdot \widehat{G} \qquad w_{rrf} + w_{ps} + w_{g} = 1 $$
         <div class="formula-note">
           " \(\widehat{\phantom{x}}\) " denotes min-max normalisation &nbsp;|&nbsp;
-          w<sub>rrf</sub> = Semantic weight &nbsp;|&nbsp; w<sub>ps</sub> = People's Score weight
+          w<sub>rrf</sub> = Semantic weight &nbsp;|&nbsp; w<sub>ps</sub> = People's Score weight &nbsp;|&nbsp;
+          w<sub>g</sub> = Grading weight
         </div>
       </div>
       <div class="doc-body">
-        <p>The three options and their corresponding weights are as follows:</p>
-      </div>
-
-      <div class="doc-body">
+        <p>When your search names a topic or interest:</p>
         <ul>
           <li>
-            <strong>More Interest-Based (w<sub>rrf</sub> = 1, w<sub>ps</sub> = 0):</strong> Prioritise courses that match
-            stated interests. Best for students exploring a new area. The default setting.
+            <strong>Topic only (w<sub>rrf</sub> = 1):</strong> Courses are ranked purely by how well they
+            match your stated interests. This is the default.
           </li>
           <li>
-            <strong>More Safe Route (w<sub>rrf</sub> = 0, w<sub>ps</sub> = 1):</strong> Recommendations driven
-            entirely by what similar students have taken. Best for students
-            following a well-established path (usually within their department).
+            <strong>Topic + popular (w<sub>rrf</sub> = 0.7, w<sub>ps</sub> = 0.3):</strong> Interest match
+            comes first, with what similar students have taken as a secondary signal.
+          </li>
+          <li>
+            <strong>Topic + easy grading (w<sub>rrf</sub> = 0.7, w<sub>g</sub> = 0.3):</strong> Interest match
+            comes first, boosted by the grading score.
+          </li>
+          <li>
+            <strong>Topic + popular + easy grading (w<sub>rrf</sub> = 0.6, w<sub>ps</sub> = 0.2, w<sub>g</sub> = 0.2).</strong>
+          </li>
+        </ul>
+        <p>When your search names no topic, for example a blank interest field or only filters:</p>
+        <ul>
+          <li>
+            <strong>Default or popular (w<sub>ps</sub> = 1):</strong> Recommendations are driven entirely by
+            what similar students have taken. When the interest field is blank, the tool shows a note that it has
+            shifted to the <em>Safer Route</em>.
+          </li>
+          <li>
+            <strong>Easy grading (w<sub>g</sub> = 1):</strong> Courses are ranked by their grading score.
+          </li>
+          <li>
+            <strong>Popular + easy grading (w<sub>ps</sub> = 0.5, w<sub>g</sub> = 0.5).</strong>
           </li>
         </ul>
         <p>
-          If the interest field is left blank, the system automatically switches to
-          100% People's Score mode.<br>
-          The top <em>60</em> courses by FS are then forwarded to the
+          The highest-scoring courses are then passed through a relevance check, which removes courses
+          unrelated to what you asked, before the rest are forwarded to the
           eligibility engine.
         </p>
       </div>
@@ -292,12 +317,13 @@
      <h3 class="doc-subsection-title" id="grading"> 2.5 Easy Grading </h3>
     <div class="doc-body">
       <p>
-      For courses having easier grading, their FS is boosted by means of an additional grading score, whenever the student
-      asks for courses with easier grading. The grading score is calculated by means of (AA + AB)%, then 
-      <strong>normalized</strong>.
+      Whenever the student asks for courses with easier grading, the FS includes an additional grading score
+      (with the weights listed in section 2.3), and courses whose average (AA + AB)% is
+      below the typical level are left out. The grading score is calculated by means of (AA + AB)% averaged over the
+      available years of grading statistics, then <strong>normalized</strong>.
       </p>
       <div class = "formula-block">
-        \[ S_{\mathrm{final}} = 0.85\,S_{\mathrm{strategy}} + 0.15\,S_{\mathrm{grade}} \]
+        \[ FS = w_{rrf}\,\widehat{RRF} + w_{ps}\,\widehat{PS} + w_{g}\,\widehat{S_{\mathrm{grade}}} \]
         <div class = "formula-note">
           \[ S_{\mathrm{grade}} = \frac{\text{Number of AA + AB grades}} {\text{Total students}} \]
         </div>
@@ -341,6 +367,23 @@
           <div class="elig-desc">Fails restriction or prerequisite. Additional conditions are also shown.</div>
         </div>
       </div>
+      <div class="doc-body">
+        <p style="margin-top:12px">Some courses carry an extra notice on their entry:</p>
+        <ul>
+          <li>
+            <strong>High-Demand courses</strong> have to be taken during <strong>pre-registration</strong>.
+            Their eligibility is judged against the pre-registration criteria, and a course that fails them
+            lists the criteria that were not met.
+          </li>
+          <li>
+            <strong>Half-semester courses</strong> run for only the first or the second half of the semester,
+            and the entry says which half.
+          </li>
+          <li>
+            <strong>Minor courses</strong> show their minor type and the remarks given by the offering department.
+          </li>
+        </ul>
+      </div>
 
       <h3 class="doc-subsection-title" id="guest">3.1 Guest Sessions</h3>
       <div class="doc-body">
@@ -378,7 +421,7 @@
         <div class="flow-step">
           <div class="flow-icon">⚙️</div>
           <h4>Scoring</h4>
-          <p>PS + ISS weighted by chosen option</p>
+          <p>PS + ISS (+ grading) weighted by your query</p>
         </div>
         <div class="flow-arrow">→</div>
         <div class="flow-step">
@@ -400,6 +443,11 @@
           course description. A division dropdown (where applicable) updates the
           displayed slot, instructor, and eligibility status in real time. </p>
         <p>
+          For regular (non-minor) searches, each entry also shows its <strong>Semantic Score</strong>,
+          <strong>Popularity</strong> or <strong>Co-enrollment Score</strong>, and <strong>Final Score</strong>
+          whenever they apply. Scores are not shown for minor searches.
+        </p>
+        <p>
           Expanding any entry reveals year-wise
           <strong>grading statistics</strong> in the form of pie charts of grade distributions with
           %AP, %AA, and %(AA+AB), along with the full course description. Only the statistics
@@ -410,7 +458,6 @@
           from the Favourites tab, and every new set of recommendations is checked for time-slot clashes against your
           favourite courses as well, not just your core courses. The favourite-specific eligibility engine results
           can be viewed in the favourites section exclusively. </p>
-          <p>
           All course-related information has been taken from the <strong>Internal ASC Portal</strong>.
         </p>
       </div>
@@ -423,8 +470,8 @@
       </h2>
       <ul class="check-list">
         <li>
-          <strong>i.</strong> Recommendations are generated by combining interest matching
-          (ISS) with prior enrollment patterns (PS) into a tunable Final Score.
+          <strong>i.</strong> Recommendations are generated by combining interest matching (ISS) with 
+          prior enrollment patterns (PS) into a tunable Final Score.
         </li>
         <li>
           <strong>ii.</strong> Every recommended course is validated against department restrictions,
@@ -441,7 +488,8 @@
         </li>
         <li>
           <strong>v.</strong> Minor-based filters allow students to navigate through minor courses offered by various
-          departments, according to their requirements.
+          departments, according to their requirements. Additional search filters allow students to narrow results by credits, 
+          course level, time slot, day, instructor, course type, and semester duration.
         </li>
       </ul>
       <div class="doc-body" style="margin-top:20px">

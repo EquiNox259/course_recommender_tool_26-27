@@ -1293,7 +1293,7 @@ function buildEntry(c, section, isMinorMode, isLast) {
     const _half = c.half_semester === 'first' ? ' (<strong>first half</strong> of the semester)'
                 : c.half_semester === 'second' ? ' (<strong>second half</strong> of the semester)' : '';
     html += `<div class="minor-msg static-msg">
-      &#9432;&nbsp;This is a <strong>Half-Semester</strong> course${_half}. It runs for only part of the semester, so check the academic calendar for its dates.
+      &#9432;&nbsp;This is a <strong>Half-Semester</strong> course${_half}.
     </div>`;
   }
 
@@ -1638,7 +1638,7 @@ function restoreSession() {
 const TOUR_STEPS = [
   { target: null,
     title: 'Welcome to Course Recommender',
-    text:  'A 30-second tour of the tips that get you the best results. Click Next to continue, or Skip to jump straight in.' },
+    text:  'A 30-second tour of the tips that get you the best results. Click Next to continue.' },
   { target: '#interest',
     title: 'Say what you are looking for',
     text:  'Describe topics, skills or goals in plain words, e.g. “machine learning for healthcare”. Leave it blank and you get trending courses instead.' },
@@ -1696,7 +1696,7 @@ function startTour() {
     '<div class="tour-arrow"></div>' +
     '<h3 id="tour-title"></h3><p id="tour-text"></p>' +
     '<div class="tour-foot"><span class="tour-count"></span>' +
-    '<div class="tour-btns"><button type="button" class="tour-skip">Skip tour</button>' +
+    '<div class="tour-btns">' +
     '<button type="button" class="tour-btn tour-back">Back</button>' +
     '<button type="button" class="tour-btn tour-next">Next</button></div></div>';
   document.body.append(shield, spot, pop);
@@ -1739,7 +1739,6 @@ function startTour() {
     $('.tour-count').textContent = (i + 1) + ' of ' + steps.length;
     $('.tour-back').style.visibility = i === 0 ? 'hidden' : 'visible';
     $('.tour-next').textContent = last ? 'Finish' : 'Next';
-    $('.tour-skip').style.display = last ? 'none' : '';
     const el = step.target ? document.querySelector(step.target) : null;
     if (el && !el.closest('.navbar')) el.scrollIntoView({ block: 'center' });   // navbar is fixed, never scrolls
     place();
@@ -1762,8 +1761,7 @@ function startTour() {
   function back() { if (t.i > 0) show(t.i - 1); }
 
   function onKey(e) {
-    if (e.key === 'Escape')                    { e.preventDefault(); e.stopPropagation(); end('skipped'); }
-    else if (e.key === 'ArrowRight')           { e.preventDefault(); next(); }
+    if (e.key === 'ArrowRight')           { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft')            { e.preventDefault(); back(); }
     else if (e.key === 'Tab') {                // keep focus inside the dialog
       const f = Array.from(pop.querySelectorAll('button')).filter(b => b.offsetParent !== null && b.style.visibility !== 'hidden');
@@ -1777,7 +1775,6 @@ function startTour() {
 
   $('.tour-next').addEventListener('click', next);
   $('.tour-back').addEventListener('click', back);
-  $('.tour-skip').addEventListener('click', () => end('skipped'));
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('resize', place);
   window.addEventListener('scroll', place, true);

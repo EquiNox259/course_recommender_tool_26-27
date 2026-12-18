@@ -200,7 +200,8 @@ class LLMService:
             "- 'CMInDS minor courses' -> minor = ['CMInDS'], include_departments = []\n"
             "- 'EE department courses' -> include_departments = ['EE'], minor = []\n"
             "- 'EE minor courses from CS department' -> minor = ['EE'], include_departments = ['CS']\n"
-            "- Common course prefixes: AE, BB, CE, CH, CL, CS, DE, DS, EC, EE, EN, ENT, ES, GNR, GP, HS, IE, MA, ME, MG, MM, PH, SC, SI, SOM.\n"
+            "- Common course prefixes: AE, BB, CE, CH, CL, CM, CP, CS, DE, DH, DS, EC, EE, EN, ENT, ES, ET, GNR, GP, GS, HS, IE, IWE, MA, ME, MG, MM, MMM, MS, PH, PS, SC, SI, SOM, TD.\n"
+            "- A bare 2-4 letter prefix in a query such as 'CM courses' or 'CM' is a course prefix, NOT a topic. Copy it as written into include_departments and leave combined, primary, secondary and expanded EMPTY. Never guess a topic from the letters: CM = Centre for Climate Studies (not Chemistry), CH = Chemistry, CL = Chemical Engineering, CP = Capital Markets, DH = Digital Health, ET = Educational Technology, MS = Makerspace, PS = Policy Studies, TD = Technology Alternatives for Rural Areas.\n"
             "- Never put constraints (credits, slots, days, grading, department names, minor names) into combined, primary, secondary, or expanded. Those lists are for academic topics/subjects ONLY.\n"
             "- If the query ONLY specifies constraints (e.g. '6 credit CS minor courses' or 'easy grading 3 credit courses') with no academic topic, leave combined, primary, secondary, and expanded EMPTY.\n\n"
 
