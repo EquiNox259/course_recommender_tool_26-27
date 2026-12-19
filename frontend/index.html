@@ -1638,7 +1638,7 @@ function restoreSession() {
 const TOUR_STEPS = [
   { target: null,
     title: 'Welcome to Course Recommender',
-    text:  'A 30-second tour of the tips that get you the best results. Click Next to continue.' },
+    text:  'A 30-second tour of the tips that get you the best results. Click Next to continue, or Skip to jump straight in.' },
   { target: '#interest',
     title: 'Say what you are looking for',
     text:  'Describe topics, skills or goals in plain words, e.g. “machine learning for healthcare”. Leave it blank and you get trending courses instead.' },
@@ -1696,7 +1696,7 @@ function startTour() {
     '<div class="tour-arrow"></div>' +
     '<h3 id="tour-title"></h3><p id="tour-text"></p>' +
     '<div class="tour-foot"><span class="tour-count"></span>' +
-    '<div class="tour-btns">' +
+    '<div class="tour-btns"><button type="button" class="tour-skip">Skip tour</button>' +
     '<button type="button" class="tour-btn tour-back">Back</button>' +
     '<button type="button" class="tour-btn tour-next">Next</button></div></div>';
   document.body.append(shield, spot, pop);
@@ -1739,6 +1739,7 @@ function startTour() {
     $('.tour-count').textContent = (i + 1) + ' of ' + steps.length;
     $('.tour-back').style.visibility = i === 0 ? 'hidden' : 'visible';
     $('.tour-next').textContent = last ? 'Finish' : 'Next';
+    $('.tour-skip').style.display = last ? 'none' : '';
     const el = step.target ? document.querySelector(step.target) : null;
     if (el && !el.closest('.navbar')) el.scrollIntoView({ block: 'center' });   // navbar is fixed, never scrolls
     place();
@@ -1775,6 +1776,7 @@ function startTour() {
 
   $('.tour-next').addEventListener('click', next);
   $('.tour-back').addEventListener('click', back);
+  $('.tour-skip').addEventListener('click', () => end('skipped'));
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('resize', place);
   window.addEventListener('scroll', place, true);
