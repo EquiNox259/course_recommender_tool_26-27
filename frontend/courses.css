@@ -176,15 +176,6 @@ html { scrollbar-gutter: stable; }
   min-height: 40px; margin: 14px 2px 6px;
 }
 .cx-meta-actions { display: inline-flex; align-items: center; gap: 12px; }
-.cx-export {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 32px; padding: 0 12px; border-radius: 999px;
-  border: 1px solid var(--bc); background: var(--pc); color: var(--tp);
-  font: 500 12.5px var(--font-hero); cursor: pointer;
-  transition: border-color .18s ease, background-color .18s ease, color .18s ease;
-}
-.cx-export:hover { border-color: var(--gr); color: var(--gr); background: var(--ph); }
-.cx-export[hidden] { display: none; }
 .cx-pop-select {
   width: 100%; padding: 8px 10px; border-radius: 8px;
   border: 1px solid var(--bc); background: var(--pc); color: var(--tp);

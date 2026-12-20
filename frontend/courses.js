@@ -307,53 +307,7 @@ function apply() {
   $('cx-count').innerHTML = `<b>${fmtInt(VIEW.length)}</b> ${VIEW.length === 1 ? 'course' : 'courses'}` +
     (VIEW.length !== COURSES.length ? ` of ${fmtInt(COURSES.length)}` : '');
   $('cx-clear').hidden = !active;
-  $('cx-export').hidden = VIEW.length === 0;
   $('cx-empty').hidden = VIEW.length > 0;
-}
-
-function csvCell(v) {
-  const s = String(v ?? '');
-  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-}
-
-function exportCSV() {
-  if (!VIEW.length) return;
-  const cols = [
-    'Course Code', 'Course Name', 'Department', 'Credits', 'Type', 'Level',
-    'Slots', 'Instructors', 'Class Size', 'AA/AB %', 'Pure M-tag', 'Minor Basket',
-  ];
-  if (STATUSES) cols.push('Eligibility', 'Eligibility Note');
-  const rows = [cols.map(csvCell).join(',')];
-  for (const c of VIEW) {
-    const line = [
-      c.code,
-      c.name,
-      c.deptName || c.dept,
-      c.credits,
-      c.type || '',
-      c.level || '',
-      c.slots.filter(Boolean).join('; '),
-      (c.people || []).join('; '),
-      c.size != null ? c.size : '',
-      c.aa_ab != null ? Math.round(c.aa_ab) + '%' : '',
-      c.minor_m ? 'Yes' : 'No',
-      (c.minor_branches || []).join('; '),
-    ];
-    if (STATUSES) {
-      const st = statusOf(c);
-      line.push(st ? STATUS[st[0]].label : '', st ? (st[1] || '') : '');
-    }
-    rows.push(line.map(csvCell).join(','));
-  }
-  const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `courses_${VIEW.length}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function canonDept(d) {
@@ -910,7 +864,6 @@ function clearAll() {
   renderPills(); renderMe(); apply();
 }
 $('cx-clear').addEventListener('click', clearAll);
-$('cx-export').addEventListener('click', exportCSV);
 $('cx-empty-clear').addEventListener('click', clearAll);
 
 function gridTop() { return $('cx-grid').getBoundingClientRect().top + window.scrollY - 200; }
