@@ -274,3 +274,22 @@ def resolve_minor_branches(raw_list: list[str] | None) -> list[str]:
             seen.add(raw_s)
             out.append(raw_s)
     return out
+
+
+# ── Shared lookup tables (used by Browse Courses catalogue & legacy callers) ──
+DEPT_ABBREVS: dict[str, str] = dict(DEPT_CODE_TO_NAME)
+
+DEPARTMENT_TO_CODE: dict[str, str] = {}
+for _code, _name in DEPT_CODE_TO_NAME.items():
+    DEPARTMENT_TO_CODE.setdefault(_name, _code)
+for _old_name, _new_name in LEGACY_DEPT_NAMES.items():
+    if _new_name in DEPARTMENT_TO_CODE:
+        DEPARTMENT_TO_CODE.setdefault(_old_name, DEPARTMENT_TO_CODE[_new_name])
+
+# Full department name -> every abbreviation that refers to it
+DEPT_TO_ABBREVS: dict[str, set[str]] = {}
+for _abbr, _full in DEPT_ABBREVS.items():
+    DEPT_TO_ABBREVS.setdefault(_full, set()).add(_abbr)
+for _old_name, _new_name in LEGACY_DEPT_NAMES.items():
+    if _new_name in DEPT_TO_ABBREVS:
+        DEPT_TO_ABBREVS.setdefault(_old_name, set(DEPT_TO_ABBREVS[_new_name]))

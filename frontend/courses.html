@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Browse Courses — DAV Team · UGAC</title>
+  <script>
+    // Apply the saved theme before first paint (no light flash in dark mode)
+    if (localStorage.getItem('cr-theme') === 'dark') document.documentElement.classList.add('dark');
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@500&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./courses.css">
+</head>
+<body class="cx-body">
+
+<nav class="navbar">
+  <div class="nav-left">
+    <a href="/about" class="nav-brand-link">
+      <img id="dav-icon" class="nav-logo" src="./DAV_Logo.svg" alt="DAV">
+      <span class="nav-title"><span class="t-full">Data Analytics and Visualization Team</span><span class="t-short">DAV Team</span></span>
+    </a>
+  </div>
+  <div class="nav-right">
+    <a href="/" class="nav-docs-link"><span class="t-full">Recommender</span><span class="t-short">Recommend</span></a>
+    <a href="/courses.html" class="nav-docs-link nav-active" aria-current="page">Courses</a>
+    <a href="/documentation" class="nav-docs-link nav-hide-xs"><span class="t-full">Documentation</span><span class="t-short">Docs</span></a>
+    <a href="/about" class="nav-docs-link nav-hide-xs">About</a>
+    <button class="theme-btn" id="theme-btn" type="button" title="Toggle theme" aria-label="Toggle dark mode">☀️</button>
+    <a href="https://ugac-iitb.github.io/UGAC-IITB/divisions/9" target="_blank" rel="noopener" class="nav-ugac-link">
+      <img id="ugac-icon" class="nav-ugac" src="./ugac_logo.svg" alt="UGAC">
+    </a>
+  </div>
+</nav>
+
+<main class="cx">
+  <header class="cx-hero">
+    <h1 class="hero-title fade-up">Browse Courses</h1>
+    <p class="hero-sub fade-up-d1" id="cx-sub">Every course running this semester, in one calm list.</p>
+  </header>
+
+  <section class="cx-bar fade-up-d2" id="cx-bar">
+    <label class="cx-search">
+      <i class="ti ti-search" aria-hidden="true"></i>
+      <input id="cx-q" type="search" placeholder="Search code, course or instructor" autocomplete="off" spellcheck="false" aria-label="Search courses">
+      <button type="button" class="cx-q-clear" id="cx-q-clear" aria-label="Clear search" hidden><i class="ti ti-x"></i></button>
+    </label>
+    <div class="cx-pills-wrap">
+      <div class="cx-pills" id="cx-pills" role="toolbar" aria-label="Filters"></div>
+    </div>
+  </section>
+
+  <section class="cx-me fade-up-d3" id="cx-me" hidden></section>
+
+  <div class="cx-meta">
+    <span class="cx-count" id="cx-count" aria-live="polite"></span>
+    <div class="cx-meta-actions">
+      <button type="button" class="cx-export" id="cx-export" hidden><i class="ti ti-download" aria-hidden="true"></i>Export CSV</button>
+      <button type="button" class="cx-clear" id="cx-clear" hidden>Clear filters</button>
+    </div>
+  </div>
+
+  <div class="cx-grid" id="cx-grid" aria-busy="true"></div>
+  <div class="cx-sentinel" id="cx-sentinel" aria-hidden="true"></div>
+
+  <div class="cx-empty" id="cx-empty" hidden>
+    <div class="cx-empty-icon"><i class="ti ti-search-off"></i></div>
+    <p class="cx-empty-title">No courses match these filters</p>
+    <p class="cx-empty-sub">Try removing a filter or two.</p>
+    <button type="button" class="cx-btn" id="cx-empty-clear">Clear filters</button>
+  </div>
+
+  <div class="cx-error" id="cx-error" hidden>
+    <p class="cx-empty-title">Could not load the course list</p>
+    <p class="cx-empty-sub" id="cx-error-msg"></p>
+    <button type="button" class="cx-btn" id="cx-retry">Try again</button>
+  </div>
+</main>
+
+<footer class="cx-footer">
+  Made with ♥️ by
+  <br>
+  &copy; 2026 DAV Team &nbsp;|&nbsp; UGAC, IIT Bombay
+  <br>
+  <span class="cx-footer-src">
+    All course-related information is sourced from the
+    <a href="https://asc.iitb.ac.in" target="_blank" rel="noopener">Internal ASC Portal</a>
+  </span>
+</footer>
+
+<!-- Hover preview (desktop) -->
+<div class="cx-peek" id="cx-peek" aria-hidden="true"></div>
+
+<!-- Filter / sort popover (a bottom sheet on phones) -->
+<div class="cx-scrim" id="cx-scrim" hidden></div>
+<div class="cx-pop" id="cx-pop" role="dialog" aria-modal="false" hidden></div>
+
+<!-- Course details -->
+<div class="cx-sheet" id="cx-sheet" role="dialog" aria-modal="true" aria-labelledby="cx-sheet-title" hidden></div>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<script src="./courses.js"></script>
+</body>
+</html>

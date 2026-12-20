@@ -8,7 +8,7 @@ import faiss
 import re
 from sentence_transformers import SentenceTransformer
 from model.people_score import clean_student_course_string
-from config import MODEL_ASSETS_DIR, MODEL_DATA_DIR, RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, CORE_COURSES_PATH, MINOR_COURSES_PATH, SEMESTER
+from config import MODEL_ASSETS_DIR, MODEL_DATA_DIR, RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, CORE_COURSES_PATH, MINOR_COURSES_PATH, SEMESTER, year_of_study
 from model.llm_service import LLMService
 from departments import resolve_department_prefixes, resolve_minor_branches, DEPT_CODE_TO_NAME, LEGACY_DEPT_NAMES, canonical_department
 import time
@@ -896,6 +896,12 @@ def build_candidate_pool(student_history=None,
     return pool
 
 
+def is_sophomore(year):
+    """True for the batch in its 2nd year this academic year (2025 in 2026-27): it has little
+    history, so it is scored by department popularity."""
+    return year_of_study(year) == 2
+
+
 def calculate_people_score(
     student_history,
     target_course_code,
@@ -919,7 +925,7 @@ def calculate_people_score(
         return 0.0
 
     # Sophomore browse mode
-    if year == "2025":
+    if is_sophomore(year):
         dept_pop = ps_matrix_data.get("sophomore_popularity", {}).get(student_department, {})
         def popularity(course):
             clean = str(course).strip().upper()
@@ -1690,7 +1696,7 @@ def _get_candidate_courses_impl(query, student_history=None, top_k=40, w_rrf=0.0
             pop_filter_ran = True
             
             # Determine threshold dynamically based on year and department
-            if year == "2025":
+            if is_sophomore(year):
                 dept_pop = ps_matrix_data.get("sophomore_popularity", {}).get(student_dept, {})
                 non_zero_pops = [v for v in dept_pop.values() if v > 0]
                 threshold = np.percentile(non_zero_pops, 30) if non_zero_pops else 1.0
@@ -1702,7 +1708,7 @@ def _get_candidate_courses_impl(query, student_history=None, top_k=40, w_rrf=0.0
             filtered_candidates = []
             for c in candidates_enriched:
                 clean_code = c["code"].strip().upper()
-                if year == "2025":
+                if is_sophomore(year):
                     pop_score = ps_matrix_data.get("sophomore_popularity", {}).get(student_dept, {}).get(clean_code, 0)
                 else:
                     pop_score = ps_matrix_data.get("external_popularity", {}).get(clean_code, 0)

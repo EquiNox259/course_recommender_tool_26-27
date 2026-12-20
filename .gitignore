@@ -37,5 +37,18 @@ gsheets_service_account.json
 backend/dataset/violations_local.json
 backend/dataset/usage_local.json
 
+# Local virtual environments, logs and OS/editor clutter
+venv/
+.venv/
+*.log
+.DS_Store
+Thumbs.db
+.pytest_cache/
+wandb/
+checkpoints/
+*.pt
+*.ckpt
+
 # Backup Versions
 _pre_spring_backup_2026-12-14
+_pre_branch_merge_backup_2026-12-20

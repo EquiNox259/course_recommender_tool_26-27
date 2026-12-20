@@ -9,20 +9,62 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Raw datasets (manual / academic data)
 DATASET_DIR = os.path.join(BASE_DIR, "dataset")
 
+# ── Semester selection ────────────────────────────────────────────────────
+# Set SEMESTER ('Autumn' or 'Spring') and ACADEMIC_YEAR_START (e.g. 2026 for 2026-27) in the
+# environment to switch semesters; data file names below are derived from them.
+# Any single file name can still be overridden with its own environment variable.
+SEMESTER = os.environ.get("SEMESTER", "Spring").strip().capitalize()
+if SEMESTER not in ("Autumn", "Spring"):
+    raise ValueError(f"SEMESTER must be 'Autumn' or 'Spring', got {SEMESTER!r}")
+ACADEMIC_YEAR_START = int(os.environ.get("ACADEMIC_YEAR_START", "2026"))
+
+_AY_LONG  = f"{ACADEMIC_YEAR_START}-{ACADEMIC_YEAR_START + 1}"                # 2026-2027
+_AY_SHORT = f"{ACADEMIC_YEAR_START}-{(ACADEMIC_YEAR_START + 1) % 100:02d}"    # 2026-27
+
+# Previous semester (fallback course sheet): Autumn Y -> Spring of (Y-1)-Y; Spring Y -> Autumn of Y-(Y+1)
+if SEMESTER == "Autumn":
+    _PREV_SEM_FILE = f"courses_spring_{ACADEMIC_YEAR_START - 1}-{ACADEMIC_YEAR_START}.csv"
+    _PREREQ_FILE = f"Prerequisite_{_AY_SHORT}.xlsx"                          # Prerequisite_2026-27.xlsx
+else:
+    _PREV_SEM_FILE = f"courses_autumn_{_AY_LONG}.csv"
+    _PREREQ_FILE = f"Prerequisite_spring_{_AY_LONG}.xlsx"                    # Prerequisite_spring_2026-2027.xlsx
+# Year tags of the last two grade files of the same semester (Grades2024Spring.csv, Grades2025Spring.csv for 2026-27)
+_GRADE_YEARS = (ACADEMIC_YEAR_START - 2, ACADEMIC_YEAR_START - 1)
+
+
+def _data_path(env_name, default_file):
+    return os.path.join(DATASET_DIR, os.environ.get(env_name, default_file))
+
+
 COURSES_HISTORY_PATH = os.path.join(DATASET_DIR, "Student_data_combined.csv")
-RUNNING_COURSES_PATH = os.path.join(DATASET_DIR, "courses_spring_2026-2027.csv")
-RUNNING_COURSES_PATH_ALT = os.path.join(DATASET_DIR, "courses_autumn_2026-2027.csv")
-PREREQ_PATH = os.path.join(DATASET_DIR, "Prerequisite_spring_2026-2027.xlsx")
+RUNNING_COURSES_PATH = _data_path("RUNNING_COURSES_FILE", f"courses_{SEMESTER.lower()}_{_AY_LONG}.csv")
+RUNNING_COURSES_PATH_ALT = _data_path("PREVIOUS_COURSES_FILE", _PREV_SEM_FILE)
+PREREQ_PATH = _data_path("PREREQ_FILE", _PREREQ_FILE)
 CORE_COURSES_PATH = os.path.join(DATASET_DIR, "ASC_Core_Courses.csv")
 MINOR_COURSES_PATH = os.path.join(DATASET_DIR, "ASC_Minor_Courses.csv")
-HIGH_DEMAND_COURSES_PATH = os.path.join(DATASET_DIR, "high_demand_courses_2026-27.csv")
-HIGH_DEMAND_CRITERIA_PATH = os.path.join(DATASET_DIR, "high_demand_criteria_2026-27.csv")
-PREREG_MINOR_PATH = os.path.join(DATASET_DIR, "ASC_Prereg_Minor_2026-27.csv")
-PREREG_CRITERIA_PATH = os.path.join(DATASET_DIR, "ASC_Prereg_Criteria_2026-27.csv")   # HASMED + Minor rounds of the External ASC page
-SEMESTER = 'Spring'
-ACADEMIC_YEAR_START = 2026
-GRADES_2024_PATH = os.path.join(DATASET_DIR, "Grades2024Spring.csv")
-GRADES_2025_PATH = os.path.join(DATASET_DIR, "Grades2025Spring.csv")
+HIGH_DEMAND_COURSES_PATH = _data_path("HIGH_DEMAND_COURSES_FILE", f"high_demand_courses_{_AY_SHORT}.csv")
+HIGH_DEMAND_CRITERIA_PATH = _data_path("HIGH_DEMAND_CRITERIA_FILE", f"high_demand_criteria_{_AY_SHORT}.csv")
+PREREG_MINOR_PATH = _data_path("PREREG_MINOR_FILE", f"ASC_Prereg_Minor_{_AY_SHORT}.csv")
+PREREG_CRITERIA_PATH = _data_path("PREREG_CRITERIA_FILE", f"ASC_Prereg_Criteria_{_AY_SHORT}.csv")   # HASMED + Minor rounds of the External ASC page
+# Grade statistics: (label, path) for the last two offerings of this semester, oldest first,
+# e.g. Grades2024Spring.csv and Grades2025Spring.csv for Spring 2026-27.
+GRADES_SOURCES = [
+    (f"{yr} {SEMESTER}", os.path.join(DATASET_DIR, f"Grades{yr}{SEMESTER}.csv")) for yr in _GRADE_YEARS
+]
+GRADES_2024_PATH, GRADES_2025_PATH = (path for _, path in GRADES_SOURCES)   # older names, still accepted
+
+
+# Guest sessions (no sign-in, no history, nothing stored). Set ALLOW_GUEST=false to turn them off.
+ALLOW_GUEST = os.environ.get("ALLOW_GUEST", "false").strip().lower() == "true"
+GUEST_SESSION_SEC = int(os.environ.get("GUEST_SESSION_SEC", 4 * 3600))
+
+
+def year_of_study(batch_year):
+    """Year of study in this academic year for a batch (joining year), e.g. 2025 -> 2 in 2026-27; None if unknown."""
+    try:
+        return ACADEMIC_YEAR_START - int(batch_year) + 1
+    except (TypeError, ValueError):
+        return None
 FEEDBACK_PATH = os.path.join(DATASET_DIR, "feedback.csv")
 
 # Model artifacts

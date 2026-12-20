@@ -1149,6 +1149,10 @@ div, span, p, h1, h2, label, button, input, select, textarea, nav, a, li {
 }
  
 /* ── 18. Animations ──────────────────────────────────────────────── */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0);    }
@@ -1967,6 +1971,103 @@ html, body { overflow-x: hidden; max-width: 100%; }
     max-width: 800px !important;
 }
 
+/* ── Guest session ───────────────────────────────────────────────── */
+.guest-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  color: var(--tm);
+}
+.guest-or::before,
+.guest-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--bc);
+}
+
+.btn-guest {
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--bc);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gr);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+}
+.btn-guest:hover { background: var(--gl); border-color: var(--gr); }
+.btn-guest:active { transform: scale(0.99); }
+.btn-guest:disabled { color: var(--tm); cursor: not-allowed; background: transparent; border-color: var(--bc); }
+
+.guest-hint {
+  margin: 10px 2px 0;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ts);
+  text-align: center;
+}
+
+.guest-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 14px 0 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--gr);
+  border-radius: 8px;
+  background: var(--gl);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--tp);
+  animation: guestIn 0.35s ease both;
+}
+.guest-note[hidden] { display: none; }
+.guest-note-icon { color: var(--gr); font-size: 16px; line-height: 1.4; flex-shrink: 0; }
+.guest-note-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--gr);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.guest-prereq {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--gl);
+  font-family: var(--font-body);
+  font-size: 11.75px;
+  line-height: 1.6;
+  color: var(--tp);
+}
+
+/* nothing a guest does is stored, so there is no feedback form for them */
+body.is-guest #feedback-section { display: none !important; }
+
+@keyframes guestIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 480px) {
+  .btn-guest { height: 46px; font-size: 15px; }
+  .guest-note { font-size: 12.5px; padding: 10px 12px; }
+}
 
 /* ══════════════════════════════════════════════════════════════════
    First-login guided tour (spotlight + one pointer arrow per step)
@@ -2019,6 +2120,7 @@ html, body { overflow-x: hidden; max-width: 100%; }
 @keyframes tourNudgeDown { 0%, 100% { margin-top: 0; }    50% { margin-top: -3px; } }
 @keyframes tourNudgeUp   { 0%, 100% { margin-bottom: 0; } 50% { margin-bottom: -3px; } }
 @media (prefers-reduced-motion: reduce) {
+  .guest-note { animation: none; }
   .tour-spot  { transition: none; }
   .tour-arrow { animation: none !important; }
 }

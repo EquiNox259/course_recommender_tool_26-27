@@ -34,6 +34,7 @@
   </div>
   <div class="nav-right">
     <a href="/" class="nav-docs-link"><span class="t-full">Recommender</span><span class="t-short">Recommender</span></a>
+    <a href="/courses.html" class="nav-docs-link">Courses</a>
     <a href="/about" class="nav-docs-link">About</a>
     <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Toggle theme">☀️</button>
     <a href="https://ugac-iitb.github.io/UGAC-IITB/divisions/9" target="_blank" rel="noopener">
@@ -60,6 +61,7 @@
       <li><a class="toc-sub" href="#minor">Minor Recommendations</a></li>
       <li><a class="toc-sub" href="#grading">Easy Grading Preference</a></li>
       <li><a href="#eligibility">3. Eligibility Engine</a></li>
+      <li><a class="toc-sub" href="#guest">Guest Sessions</a></li>
       <li><a href="#interface">4. Interface</a></li>
       <li><a href="#summary">5. Summary</a></li>
     </ul>
@@ -381,6 +383,23 @@
             <strong>Minor courses</strong> show their minor type and the remarks given by the offering department.
           </li>
         </ul>
+      </div>
+
+      <h3 class="doc-subsection-title" id="guest">3.1 Guest Sessions</h3>
+      <div class="doc-body">
+        <p>
+          Anyone can choose <strong>Continue as guest</strong> instead of signing in with a roll number.
+          A guest picks their degree, batch year and department, and gets recommendations without a course history:
+        </p>
+        <ul>
+          <li>Course restrictions for the chosen degree, year and department, slot clashes with core courses
+              and instructor-consent rules still apply.</li>
+          <li>Prerequisites and already-completed courses are <strong>not</strong> checked, because there is no
+              record to check them against. Each course card shows its listed prerequisite instead.</li>
+          <li>Nothing is stored: the session lives only in the open page (a reload ends it), favourites are kept
+              in memory, and no usage, violation or feedback records are written.</li>
+        </ul>
+        <p>Guest sessions can be switched off on the server with <code>ALLOW_GUEST=false</code>.</p>
       </div>
     </section>
 

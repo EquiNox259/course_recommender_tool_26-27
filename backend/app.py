@@ -1,13 +1,15 @@
 import pandas as pd
-import random, time, smtplib, os, ast, re
+import secrets, smtplib, os, ast, re, time
 from email.mime.text import MIMEText
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from flask import Flask, render_template, request, redirect, jsonify, Response
 from flask_cors import CORS
-from model.recommender import get_candidate_courses
+from model.recommender import get_candidate_courses, is_sophomore
 from model.llm_service import LLMService
-from eligibility.rules import recommender as eligibility_recommender, get_core_courses_for_bucket, get_ambiguous_core_slot_options, parse_minor_remark
+from eligibility.rules import recommender as eligibility_recommender, get_core_courses_for_bucket, get_ambiguous_core_slot_options, parse_minor_remark, check_prereq
+import catalogue
 from departments import canonical_department
 from config import FLASK_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, OTP_EXPIRY_SEC, DEV_BYPASS_OTP, FEEDBACK_PATH, GSHEETS_CREDENTIALS_PATH, GSHEETS_SPREADSHEET_NAME, FRONTEND_ORIGIN
+from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC
 import gspread
 import traceback
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
@@ -34,7 +36,12 @@ def _otp_hash(otp: str, student_id: str) -> str:
 def _issue_auth_token(student_id: str) -> str:
     return signer.dumps({"sid": student_id, "typ": "auth"})
 
-def require_auth(f):
+def _issue_guest_token() -> str:
+    # Stateless: nothing about the guest is stored on the server; the nonce only keeps tokens distinct.
+    return signer.dumps({"typ": "guest", "n": secrets.token_hex(4)})
+
+
+def _auth_required(f, allow_guest):
     @wraps(f)
     def wrapper(*args, **kwargs):
         if request.method == "OPTIONS":
@@ -48,24 +55,88 @@ def require_auth(f):
             return jsonify({"error": "Session expired. Please verify again."}), 401
         except BadSignature:
             return jsonify({"error": "Invalid token"}), 401
-        if payload.get("typ") != "auth":
-            return jsonify({"error": "Invalid token"}), 401
-        request.student_id = payload["sid"]
+        typ = payload.get("typ")
+        if typ == "guest" and allow_guest and ALLOW_GUEST:
+            try:
+                signer.loads(header[7:], max_age=GUEST_SESSION_SEC)
+            except SignatureExpired:
+                return jsonify({"error": "Guest session ended. Start a new one to continue."}), 401
+            request.student_id = ""
+            request.is_guest = True
+        elif typ == "auth":
+            request.student_id = payload["sid"]
+            request.is_guest = False
+        else:
+            return jsonify({"error": "Please sign in with your roll number to use this."}), 401
         return f(*args, **kwargs)
     return wrapper
+
+
+def require_auth(f):
+    """Signed-in students only."""
+    return _auth_required(f, allow_guest=False)
+
+
+def require_auth_or_guest(f):
+    """Signed-in students or guest sessions (request.is_guest tells them apart)."""
+    return _auth_required(f, allow_guest=True)
+
+
+def guest_batch_years():
+    """Batch years a guest can pick: everyone in an undergraduate programme this academic year (up to 5th year)."""
+    return [str(ACADEMIC_YEAR_START - k) for k in range(5)]
+
+
+_GUEST_PREREQ_RE = re.compile(r'You need to complete (.+?)\. Contact')
+_GUEST_MINOR_RE = re.compile(r'^Minor requirement not met\. Complete (.+?) first$')
+
+
+def _annotate_for_guest(courses, degree, department):
+    """
+    Guests have no course record, so prerequisites are not enforced for them. Tell them what each
+    course lists instead: 'guest_prereq' holds the prerequisite text, and the minor-remark
+    'requirement not met' message becomes a plain note.
+    """
+    for c in courses:
+        status = check_prereq(c.get("code", ""), [], degree, department)[0]
+        m = _GUEST_PREREQ_RE.search(status) if status.startswith("Prerequisite not met") else None
+        if m:
+            c["guest_prereq"] = m.group(1)
+        mr = c.get("minor_remark") or ""
+        mm = _GUEST_MINOR_RE.match(mr)
+        if mm:
+            c["minor_remark"] = f"Minor requirement: {mm.group(1)} first."
+    return courses
+
+
+def _guest_profile_error(degree, year):
+    if degree not in _UG_DEGREES:
+        return "Please choose your degree."
+    if str(year) not in guest_batch_years():
+        return "Please choose your batch year."
+    return None
 
 
 # Load student records once when the server boots to keep lookups fast
 STUDENT_DATA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dataset", "Student_data_combined.csv")
 
 try:
-    student_db = pd.read_csv(STUDENT_DATA_PATH)
+    student_db = pd.read_csv(STUDENT_DATA_PATH, dtype=str)
     # Ensure emails/IDs are stripped for clean matching
     student_db["Emails"] = student_db["Emails"].str.strip()
     print(f"[SUCCESS] Automated Student Database loaded with {len(student_db)} records.")
 except Exception as e:
     print(f"[WARNING] Failed to pre-load student database: {e}")
     student_db = None
+
+# Roll number -> registered webmail, used to send the OTP
+if student_db is not None:
+    _emails = student_db.assign(**{"Student ID": student_db["Student ID"].str.strip().str.lower()})
+    _emails = _emails.dropna(subset=["Student ID", "Emails"])
+    student_email_map = dict(zip(_emails["Student ID"], _emails["Emails"]))
+    print(f"[SUCCESS] Student email lookup loaded with {len(student_email_map)} entries.")
+else:
+    student_email_map = {}
 
 import threading
 
@@ -74,7 +145,7 @@ _violations_lock = threading.Lock()
 _violations_sheet = None
 
 from config import DATASET_DIR
-import json
+import json, gzip
 
 def _load_violations_from_sheet():
     global _violations_sheet
@@ -232,7 +303,7 @@ def record_query_use(student_id):
 # ONBOARDING_TOUR_VERSION; bump the constant to show an updated tour to everybody once more.
 # The state is server-side and keyed by student ID, so it needs no cookies, survives cleared
 # browser storage, follows the student across devices, and is independent of the Usage worksheet.
-ONBOARDING_TOUR_VERSION = 1
+ONBOARDING_TOUR_VERSION = 2
 _ONBOARDING_OUTCOMES = ("completed", "skipped")
 _ONBOARDING_REFRESH_SEC = 120      # how often an instance re-reads the sheet (other instances may write)
 _local_onboarding = {}             # student id (lower-case) -> tour version last seen
@@ -389,17 +460,6 @@ except Exception as e:
     _load_onboarding()
 
 
-try:
-    _email_df = pd.read_csv(STUDENT_DATA_PATH, dtype=str)
-    _email_df["Student ID"] = _email_df["Student ID"].str.strip().str.lower()
-    _email_df["Emails"]     = _email_df["Emails"].str.strip()
-    _email_df = _email_df.dropna(subset=["Student ID", "Emails"])
-    student_email_map = dict(zip(_email_df["Student ID"], _email_df["Emails"]))
-    print(f"[SUCCESS] Student email lookup loaded with {len(student_email_map)} entries.")
-except Exception as e:
-    print(f"[WARNING] Failed to load student email lookup: {e}")
-    student_email_map = {}
-
 def fetch_automatic_student_history(student_id):
     """
     Silently look up a student's historical completed courses from the CSV 
@@ -434,14 +494,36 @@ def fetch_automatic_student_history(student_id):
     # Clean up names to get pure base codes (e.g., "MA 105-2024-1-ALL Calculus" -> "MA 105")
     clean_codes = []
     for item in course_list:
-        if not item:
-            continue
-        match = re.match(r'^\s*([A-Z0-9_]+[-_ ]+\d+[A-Z]?)', str(item).strip())
-        if match:
-            clean_code = match.group(1).replace('_', ' ').strip()
-            clean_codes.append(re.sub(r'\s+', ' ', clean_code))
-            
+        if item:
+            clean_codes.extend(parse_history_codes(item))
+
     return list(set(clean_codes)) # return unique codes
+
+
+_HIST_CODE    = re.compile(r'([A-Z]{2,6})([ _]?)(\d{2,4}[A-Z]?)(?![0-9])')
+_HIST_JOINER  = re.compile(r'[-_ ]+')
+_COMPACT_CODE = re.compile(r'[A-Z]{2,6}\d{3,4}[A-Z]?(?![0-9])')
+
+def parse_history_codes(item):
+    """
+    Course code(s) at the start of a history entry, keeping the original spacing:
+      'MA 105-2023-1-ALL Calculus'     -> ['MA 105']
+      'ENT610-2023-2-ALL Managing ...' -> ['ENT610']
+      'CE 6101-2024-1 ...'             -> ['CE 6101']
+      'MA110-MA108-Combined ...'       -> ['MA110', 'MA108']
+      '2024.2A.CS635 Indexing ...'     -> ['CS635']
+    """
+    s = str(item).strip().upper()
+    codes = []
+    m = _HIST_CODE.match(s)
+    while m:
+        letters, sep, num = m.groups()
+        codes.append(f"{letters} {num}" if sep else f"{letters}{num}")
+        joiner = _HIST_JOINER.match(s, m.end())
+        m = _HIST_CODE.match(s, joiner.end()) if joiner else None
+    if not codes and s:
+        codes = _COMPACT_CODE.findall(s.split()[0])
+    return codes
 
 def resolve_student_email(student_id):
     """
@@ -493,6 +575,13 @@ def _apply_minor_type_override(course_list, minor_type_map):
         
     return filtered
 
+def derive_batch_year(student_id: str) -> str:
+    """'24b1234' -> '2024' (first two digits of the roll number), '' if not derivable."""
+    sid = str(student_id).strip().lower()
+    if len(sid) >= 3 and sid[:2].isdigit():
+        return "20" + sid[:2]
+    return ''
+
 def derive_degree(student_id: str) -> str:
     sid = str(student_id).strip().lower()
     if len(sid) >= 3 and sid[:2].isdigit():
@@ -500,7 +589,7 @@ def derive_degree(student_id: str) -> str:
     return ''
 
 def send_otp(student_id):
-    otp = str(random.randint(100000, 999999))
+    otp = str(secrets.randbelow(900000) + 100000)   # 100000–999999, cryptographically random
     to_email = resolve_student_email(student_id)
     msg = MIMEText(
         f"Hello,\n\nYour OTP for the DAV Course Recommender is:\n\n"
@@ -519,26 +608,65 @@ def send_otp(student_id):
 def health():
     return "ok", 200
 
+def _serve_page(template):
+    """Serve frontend pages only when running locally; in production the frontend is hosted separately."""
+    if "127.0.0.1:5000" in FRONTEND_ORIGIN or "localhost:5000" in FRONTEND_ORIGIN:
+        return render_template(template)
+    return redirect(FRONTEND_ORIGIN, code=302)
+
 @app.route("/")
 def index():
-    if "127.0.0.1:5000" in FRONTEND_ORIGIN or "localhost:5000" in FRONTEND_ORIGIN:
-        return render_template('index.html')
-    return redirect(FRONTEND_ORIGIN, code=302)
+    return _serve_page('index.html')
 
 @app.route("/documentation")
 def documentation():
-    if "127.0.0.1:5000" in FRONTEND_ORIGIN or "localhost:5000" in FRONTEND_ORIGIN:
-        return render_template('documentation.html')
-    return redirect(FRONTEND_ORIGIN, code=302)
+    return _serve_page('documentation.html')
+
+@app.route("/courses")
+def courses_page():
+    return _serve_page('courses.html')
 
 @app.route("/about")
 def about():
-    if "127.0.0.1:5000" in FRONTEND_ORIGIN or "localhost:5000" in FRONTEND_ORIGIN:
-        return render_template('about.html')
-    return redirect(FRONTEND_ORIGIN, code=302)
+    return _serve_page('about.html')
 
 
 # ── API Routes (used by Vercel frontend) ──────────────────────────────────
+
+def _mask_email(email: str) -> str:
+    """'23b1234@iitb.ac.in' -> '23b****@iitb.ac.in'"""
+    local, _, domain = str(email).partition("@")
+    return local[:3] + "*" * max(len(local) - 3, 0) + ("@" + domain if domain else "")
+
+
+# OTP attempts per issued OTP (kept in memory, per server instance).
+MAX_OTP_ATTEMPTS = 5
+_otp_attempts = {}               # "sid|nonce" -> (attempts used, first seen epoch secs)
+_otp_attempts_lock = threading.Lock()
+
+def _otp_attempt_key(payload: dict) -> str:
+    # Keyed on the signed payload, not the token string: differently encoded copies of
+    # one token decode to the same payload and so share one attempt count.
+    return f"{payload['sid']}|{payload.get('n', '')}"
+
+def _reserve_otp_attempt(key: str):
+    """Use up one attempt for this OTP. Returns attempts used including this one, or None if none are left."""
+    now = time.time()
+    with _otp_attempts_lock:
+        # drop entries whose tokens have expired anyway
+        for k in [k for k, (_, t) in _otp_attempts.items() if now - t > OTP_EXPIRY_SEC]:
+            del _otp_attempts[k]
+        used, first_seen = _otp_attempts.get(key, (0, now))
+        if used >= MAX_OTP_ATTEMPTS:
+            return None
+        _otp_attempts[key] = (used + 1, first_seen)
+        return used + 1
+
+def _close_otp(key: str):
+    """A correct OTP is single-use: no attempts are left after it."""
+    with _otp_attempts_lock:
+        _otp_attempts[key] = (MAX_OTP_ATTEMPTS, _otp_attempts.get(key, (0, time.time()))[1])
+
 
 @app.route("/api/send-otp", methods=["POST", "OPTIONS"])
 def api_send_otp():
@@ -553,7 +681,7 @@ def api_send_otp():
         if student_id in _local_violations and _local_violations[student_id].get("banned"):
             is_banned = True
     if is_banned:
-        return jsonify({"error": "Access Denied: Your account has been suspended due to repeated policy violations."}), 403
+        return jsonify({"error": "Access Denied: Your account has been suspended due to repeated policy violations.", "is_banned": True}), 403
 
     try:
         resolved_email = resolve_student_email(student_id)   # always validate roll number
@@ -564,11 +692,8 @@ def api_send_otp():
             # Skip email entirely — mark session as verified immediately
             
             # Return same shape as verify-otp so the frontend can pre-fill fields
-            clean_sid      = student_id.strip().lower()
             default_degree = derive_degree(student_id)
-            default_year   = ""
-            if len(clean_sid) >= 3 and clean_sid[:2].isdigit():
-                default_year = "20" + clean_sid[:2]
+            default_year   = derive_batch_year(student_id)
 
             return jsonify({
                 "status":         "ok",
@@ -580,16 +705,20 @@ def api_send_otp():
             })
 
         otp, _ = send_otp(student_id)
+        # The token is signed, not encrypted: never put the email (or the OTP) in it.
         otp_token = signer.dumps({
         "sid": student_id,
-        "email": resolved_email,
         "oh": _otp_hash(otp, student_id),
         "typ": "otp",
+        "n": secrets.token_hex(8),   # makes every issued OTP unique (attempts are counted per OTP)
         })
-        return jsonify({"status": "ok", "email": resolved_email, "otp_token": otp_token})
+        return jsonify({"status": "ok", "email": _mask_email(resolved_email), "otp_token": otp_token})
 
-    except Exception as e:
+    except ValueError as e:          # unknown roll number: message is meant for the user
         return jsonify({"error": str(e)}), 400
+    except Exception:
+        traceback.print_exc()
+        return jsonify({"error": "Could not send the OTP right now. Please try again later."}), 500
 
 
 
@@ -609,9 +738,19 @@ def api_verify_otp():
     except BadSignature:
         return jsonify({"error": "Invalid request. Please request a new OTP."}), 400
 
-    if payload.get("typ") != "otp" or not hmac.compare_digest(
-            payload.get("oh", ""), _otp_hash(entered, payload["sid"])):
-        return jsonify({"error": "Incorrect OTP. Please try again."}), 400
+    if payload.get("typ") != "otp":
+        return jsonify({"error": "Invalid request. Please request a new OTP."}), 400
+
+    attempt_key = _otp_attempt_key(payload)
+    used = _reserve_otp_attempt(attempt_key)   # counted before checking, so parallel guesses each use one
+    if used is None:
+        return jsonify({"error": "This OTP can no longer be used. Please request a new one."}), 400
+    if not hmac.compare_digest(payload.get("oh", ""), _otp_hash(entered, payload["sid"])):
+        left = MAX_OTP_ATTEMPTS - used
+        if left <= 0:
+            return jsonify({"error": "Too many incorrect attempts. Please request a new OTP."}), 400
+        return jsonify({"error": f"Incorrect OTP. Please try again ({left} attempt{'s' if left != 1 else ''} left)."}), 400
+    _close_otp(attempt_key)
 
     student_id = payload["sid"]
 
@@ -621,15 +760,12 @@ def api_verify_otp():
         if student_id in _local_violations and _local_violations[student_id].get("banned"):
             is_banned = True
     if is_banned:
-        return jsonify({"error": "Access Denied: Your account has been suspended due to repeated policy violations."}), 403
+        return jsonify({"error": "Access Denied: Your account has been suspended due to repeated policy violations.", "is_banned": True}), 403
 
     # Auto-detect degree and year from student_id prefix so the frontend
     # can pre-fill the form fields without the student having to select them.
     default_degree = derive_degree(student_id)
-    default_year   = ""
-    clean_sid = str(student_id).strip().lower()
-    if len(clean_sid) >= 3 and clean_sid[:2].isdigit():
-        default_year = "20" + clean_sid[:2]
+    default_year   = derive_batch_year(student_id)
 
     return jsonify({
         "status":         "ok",
@@ -640,8 +776,24 @@ def api_verify_otp():
     })
 
 
+@app.route("/api/guest", methods=["POST", "OPTIONS"])
+def api_guest():
+    """Start a guest session: no roll number, no OTP, no history, and nothing stored on the server."""
+    if request.method == "OPTIONS":
+        return jsonify({}), 200
+    if not ALLOW_GUEST:
+        return jsonify({"error": "Guest access is turned off right now. Please sign in with your roll number."}), 403
+    return jsonify({
+        "status":      "ok",
+        "token":       _issue_guest_token(),
+        "years":       guest_batch_years(),
+        "degrees":     list(_UG_DEGREES),
+        "expires_in":  GUEST_SESSION_SEC,
+    })
+
+
 @app.route("/api/core-slot-options", methods=["POST", "OPTIONS"])
-@require_auth
+@require_auth_or_guest
 def api_core_slot_options():
     data       = request.get_json() or {}
     student_id = request.student_id
@@ -650,23 +802,24 @@ def api_core_slot_options():
     department = canonical_department(data.get("department", ""))
     if not degree or not year or not department:
         return jsonify({"courses": []})
-    automated_history = fetch_automatic_student_history(student_id) or []
+    automated_history = [] if request.is_guest else (fetch_automatic_student_history(student_id) or [])
     courses = get_ambiguous_core_slot_options(degree, department, year, course_hist=automated_history)
     return jsonify({"courses": courses})
 
 
 @app.route("/api/recommend", methods=["POST", "OPTIONS"])
-@require_auth
+@require_auth_or_guest
 def api_recommend():
 
     # --- 1. EXTRACT FROM INPUTS AND SLIDER PARAMETERS FIRST ---
     data       = request.get_json() or {}
     student_id = request.student_id
+    is_guest   = request.is_guest   # guest: no history, no usage/violation records, nothing stored
     
     # Check if student is suspended
     is_banned = False
     with _violations_lock:
-        if student_id in _local_violations and _local_violations[student_id].get("banned"):
+        if not is_guest and student_id in _local_violations and _local_violations[student_id].get("banned"):
             is_banned = True
     if is_banned:
         return jsonify({"error": "Access Denied: Your account has been suspended due to repeated policy violations.", "is_banned": True}), 403
@@ -677,13 +830,18 @@ def api_recommend():
     interest   = data.get("interest", "")
 
     if not degree or not year or not department:
-        return jsonify({"error": "Please the select Department."}), 400
+        return jsonify({"error": "Please select the Department."}), 400
+    if is_guest:
+        problem = _guest_profile_error(degree, year)
+        if problem:
+            return jsonify({"error": problem}), 400
 
     # Log usage count for active student
-    record_query_use(student_id)
+    if not is_guest:
+        record_query_use(student_id)
 
     # --- 2. AUTOMATED BACKGROUND LOOKUP ---
-    automated_history = fetch_automatic_student_history(student_id) or []
+    automated_history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
     print(f"[AUTOMATION] Resolved history for {student_id}: {automated_history}")
 
     query_fallback   = False
@@ -754,7 +912,7 @@ def api_recommend():
     except Exception as api_err:
         print(f"[OFFLINE FALLBACK] Token exhaustion detected. Trace: {api_err}")
     if is_valid == False:
-        count, banned = record_violation(student_id)
+        count, banned = (0, False) if is_guest else record_violation(student_id)
         return jsonify({
             "eligible":           [],
             "i_a_r":              [],
@@ -773,7 +931,7 @@ def api_recommend():
         })
 
     # --- Manual history (second phase) ---
-    manual_history_raw = data.get("manual_history", "")
+    manual_history_raw = "" if is_guest else data.get("manual_history", "")
     manual_course_history = None
     if manual_history_raw:
         manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
@@ -790,7 +948,8 @@ def api_recommend():
         w_rrf=w_rrf,
         w_ps=w_ps,
         prefer_minor_division = is_minor_query,
-        core_slot_choices=core_slot_choices
+        core_slot_choices=core_slot_choices,
+        history_known=not is_guest,
     )
 
     # --- 5. COMPILING DATA OUTPUT ARRAYS ---
@@ -808,8 +967,12 @@ def api_recommend():
         i_a_r    = _apply_minor_type_override(i_a_r, minor_type_map)
         t_s_c    = _apply_minor_type_override(t_s_c, minor_type_map)
         rejected = _apply_minor_type_override(rejected, minor_type_map)
+    if is_guest:
+        for lst in (eligible, i_a_r, t_s_c, rejected):
+            _annotate_for_guest(lst, degree, department)
 
     return jsonify({
+        "guest":              is_guest,
         "eligible":           eligible,
         "i_a_r":              i_a_r,
         "t_s_c":              t_s_c,
@@ -823,11 +986,12 @@ def api_recommend():
         "reject_reason": "",
         "is_minor_mode": is_minor_query,
         "minor_type_map": minor_type_map,
+        "popularity_mode": is_sophomore(year),   # people score is department popularity, not co-enrolment
     })
 
 
 @app.route("/api/recheck-clashes", methods=["POST", "OPTIONS"])
-@require_auth
+@require_auth_or_guest
 def api_recheck_clashes():
     data       = request.get_json() or {}
     student_id = request.student_id
@@ -841,9 +1005,12 @@ def api_recheck_clashes():
 
     if not degree or not year or not department or not courses:
         return jsonify({"eligible": [], "i_a_r": [], "t_s_c": [], "rejected": [], "is_valid": True})
+    is_guest = request.is_guest
+    if is_guest and _guest_profile_error(degree, year):
+        return jsonify({"error": _guest_profile_error(degree, year)}), 400
 
-    automated_history = fetch_automatic_student_history(student_id) or []
-    manual_history_raw = data.get("manual_history", "")
+    automated_history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
+    manual_history_raw = "" if is_guest else data.get("manual_history", "")
     manual_course_history = None
     if manual_history_raw:
         manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
@@ -873,6 +1040,7 @@ def api_recheck_clashes():
         w_ps=0.0,
         prefer_minor_division=is_minor_mode,
         core_slot_choices=core_slot_choices,
+        history_known=not is_guest,
     )
 
     eligible = output.get("eligible", [])
@@ -885,8 +1053,12 @@ def api_recheck_clashes():
         i_a_r    = _apply_minor_type_override(i_a_r, minor_type_map)
         t_s_c    = _apply_minor_type_override(t_s_c, minor_type_map)
         rejected = _apply_minor_type_override(rejected, minor_type_map)
+    if is_guest:
+        for lst in (eligible, i_a_r, t_s_c, rejected):
+            _annotate_for_guest(lst, degree, department)
 
     return jsonify({
+        "guest":          is_guest,
         "eligible":       eligible,
         "i_a_r":          i_a_r,
         "t_s_c":          t_s_c,
@@ -898,7 +1070,7 @@ def api_recheck_clashes():
     })
 
 @app.route("/api/favourites-info", methods=["POST", "OPTIONS"])
-@require_auth
+@require_auth_or_guest
 def api_favourites_info():
     data = request.get_json() or {}
     student_id = request.student_id
@@ -910,9 +1082,13 @@ def api_favourites_info():
     if not degree or not year or not department:
         return jsonify({"error": "Profile details (degree, year, department) are required."}), 400
 
-    # Retrieve student history
-    automated_history = fetch_automatic_student_history(student_id) or []
-    manual_history_raw = data.get("manual_history", "")
+    is_guest = request.is_guest
+    if is_guest and _guest_profile_error(degree, year):
+        return jsonify({"error": _guest_profile_error(degree, year)}), 400
+
+    # Retrieve student history (guests have none)
+    automated_history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
+    manual_history_raw = "" if is_guest else data.get("manual_history", "")
     manual_course_history = None
     if manual_history_raw:
         manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
@@ -944,7 +1120,8 @@ def api_favourites_info():
             w_rrf=0.0,
             w_ps=0.0,
             prefer_minor_division = False,
-            core_slot_choices=core_slot_choices
+            core_slot_choices=core_slot_choices,
+            history_known=not is_guest,
         )
     except Exception as e:
         traceback.print_exc()
@@ -1014,12 +1191,63 @@ def api_favourites_info():
             else:
                 new_eligible.append(c)
 
+    if is_guest:
+        for lst in (new_eligible, new_i_a_r, new_t_s_c, rejected):
+            _annotate_for_guest(lst, degree, department)
+
     return jsonify({
         "eligible": new_eligible,
         "i_a_r":    new_i_a_r,
         "t_s_c":    new_t_s_c,
         "rejected": rejected
     })
+
+# ── Course catalogue (browse page) ─────────────────────────────────────────
+_static_json = {}   # name -> (json bytes, gzipped bytes, etag); the catalogue only changes on restart
+
+def _cached_json_response(name, build):
+    if name not in _static_json:
+        raw = json.dumps(build(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        _static_json[name] = (raw, gzip.compress(raw, 6), '"' + hashlib.sha256(raw).hexdigest()[:16] + '"')
+    raw, packed, etag = _static_json[name]
+    if request.headers.get("If-None-Match") == etag:
+        return Response(status=304, headers={"ETag": etag})
+    use_gzip = "gzip" in request.headers.get("Accept-Encoding", "")
+    resp = Response(packed if use_gzip else raw, mimetype="application/json")
+    if use_gzip:
+        resp.headers["Content-Encoding"] = "gzip"
+    resp.headers["Vary"] = "Accept-Encoding"
+    resp.headers["ETag"] = etag
+    resp.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+    return resp
+
+@app.route("/api/catalogue", methods=["GET"])
+def api_catalogue():
+    return _cached_json_response("catalogue", catalogue.build_catalogue)
+
+@app.route("/api/catalogue/descriptions", methods=["GET"])
+def api_catalogue_descriptions():
+    return _cached_json_response("descriptions", catalogue.course_descriptions)
+
+_UG_DEGREES = ("B.Tech.", "Dual Degree (B.Tech. + M.Tech.)", "B.S.")
+
+@app.route("/api/catalogue/eligibility", methods=["POST", "OPTIONS"])
+@require_auth
+def api_catalogue_eligibility():
+    data = request.get_json() or {}
+    student_id = request.student_id
+    degree     = str(data.get("degree") or "").strip()
+    department = str(data.get("department") or "").strip()
+    if degree not in _UG_DEGREES or not department:
+        return jsonify({"error": "Please choose your degree and department."}), 400
+    year = derive_batch_year(student_id)
+    history = fetch_automatic_student_history(student_id) or []
+    try:
+        statuses = catalogue.student_statuses(degree, year, department, history)
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": "Could not check eligibility right now. Please try again."}), 500
+    return jsonify({"year": year, "statuses": statuses})
 
 @app.route("/api/feedback", methods=["POST", "OPTIONS"])
 @require_auth

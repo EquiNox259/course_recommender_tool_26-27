@@ -22,6 +22,7 @@
     </a>
   </div>
   <div class="nav-right">
+    <a href="/courses.html" class="nav-docs-link">Courses</a>
     <a href="#" id="nav-favs-link" class="nav-docs-link" onclick="event.preventDefault(); showFavouritesModal()"><span class="t-full">Favourites</span><span class="t-short">Favs</span></a>
     <a href="/documentation" class="nav-docs-link"><span class="t-full">Documentation</span><span class="t-short">Docs</span></a>
     <a href="/about" class="nav-docs-link">About</a>
@@ -74,6 +75,12 @@
       <span class="btn-label">Send OTP &rarr;</span>
       <span class="btn-loading" hidden>Sending&hellip;</span>
     </button>
+    <div class="guest-or" aria-hidden="true"><span>or</span></div>
+    <button class="btn-guest" id="guest-btn" onclick="doStartGuest()">
+      <span class="btn-label">Continue as guest</span>
+      <span class="btn-loading" hidden>Starting&hellip;</span>
+    </button>
+    <p class="guest-hint">No sign-in and nothing saved. Your course history isn't used, so prerequisites aren't checked.</p>
   </div>
 
   <!-- ─────────────── STEP 2: Verify OTP ─────────────────── -->
@@ -100,9 +107,20 @@
     <div class="profile-section fade-up">
       <div class="profile-hd">
         <div class="profile-id" id="profile-id-label">Student Profile: —</div>
-        <button class="sign-out-btn" onclick="doSignOut()">Sign out</button>
+        <button class="sign-out-btn" id="sign-out-btn" onclick="doSignOut()">Sign out</button>
       </div>
       <div class="profile-rule"></div>
+
+      <div id="guest-note" class="guest-note" hidden>
+        <span class="guest-note-icon" aria-hidden="true">&#9432;</span>
+        <div>
+          <strong>You're exploring as a guest.</strong>
+          Choose your degree, batch year and department. Prerequisites and courses you've already
+          done aren't checked, and nothing is saved &mdash; reloading or leaving this page ends the session.
+          <button type="button" class="guest-note-link" onclick="doSignOut()">Sign in with your roll number</button>
+          for a full eligibility check.
+        </div>
+      </div>
 
       <div class="form-pair">
         <div class="field">
@@ -310,7 +328,15 @@ function getFavouritesKey() {
   return sid ? `fav_courses_${sid}` : 'fav_courses';
 }
 
+/* ── Guest session: lives only in this page's memory ────────────
+   No token, favourite or slot choice is written to storage, so a reload
+   or closing the tab ends it. */
+let _isGuest = false;
+let _guestFavs = [];
+let _guestCoreSlots = {};
+
 function getFavouritesList() {
+  if (_isGuest) return _guestFavs.slice();
   try {
     return JSON.parse(localStorage.getItem(getFavouritesKey()) || '[]');
   } catch (e) {
@@ -319,6 +345,7 @@ function getFavouritesList() {
 }
 
 function saveFavouritesList(list) {
+  if (_isGuest) { _guestFavs = list.slice(); return; }
   try {
     localStorage.setItem(getFavouritesKey(), JSON.stringify(list));
   } catch (e) {
@@ -340,14 +367,25 @@ async function api(path, body) {
     headers,
     body: JSON.stringify(body)
   });
-  const data = await res.json();
+  let data;
+  try {
+    data = await res.json();
+  } catch (e) {
+    // Non-JSON reply (e.g. an HTML error page from the server or a proxy)
+    data = null;
+  }
+  if (data === null && res.status !== 401) {
+    throw new Error(res.ok ? 'Unexpected response from the server' : `Server error (${res.status}). Please try again in a moment.`);
+  }
+  data = data || {};
   if (res.status === 401) {
     _authToken = null;
     sessionStorage.removeItem('dav_token');
+    if (_isGuest) exitGuestMode();
     showOnly('section-send-otp');
     throw new Error(data.error || 'Please verify again');
   }
-  if (res.status === 403) {
+  if (res.status === 403 && data.is_banned) {
     const reasonEl = document.getElementById('banned-reason');
     if (reasonEl) {
       reasonEl.textContent = data.error || '🚫 Your account has been suspended due to repeated policy violations.';
@@ -398,7 +436,6 @@ async function doSendOtp() {
 try {
     const data = await api('/api/send-otp', { student_id: studentId });
     if (data.bypassed) {
-      setLoading(btn, false);
       _authToken = data.token;
       sessionStorage.setItem('dav_token', _authToken);
       sessionStorage.setItem('dav_sid', data.student_id);
@@ -422,14 +459,82 @@ try {
     } else {
         _otpToken = data.otp_token;
         document.getElementById('otp-sent-msg').innerHTML =
-          `An OTP has been sent to <strong>${data.email}</strong>. Valid for 10 minutes.`;
+          `An OTP has been sent to <strong>${esc(data.email)}</strong>. Valid for 10 minutes.`;
         showOnly('section-verify-otp');
     }
   } catch(e) {
     errEl.textContent = '⚠ ' + e.message;
     errEl.style.display = '';
+  } finally {
     setLoading(btn, false);
   }
+}
+
+/* ── Guest session ──────────────────────────────────────────── */
+function setYearField(guestYears) {
+  // Signed-in students get a read-only year derived from the roll number;
+  // guests pick theirs from the batches in college this academic year.
+  const cur = document.getElementById('year');
+  let el;
+  if (guestYears) {
+    el = document.createElement('select');
+    el.required = true;
+    el.innerHTML = '<option value="">—</option>' + guestYears.map(y => `<option>${esc(y)}</option>`).join('');
+    el.addEventListener('change', () => {
+      el.classList.toggle('has-value', !!el.value);
+      loadCoreSlotOptions();
+    });
+  } else {
+    el = document.createElement('input');
+    el.type = 'text';
+    el.readOnly = true;
+    el.tabIndex = -1;
+    el.style.pointerEvents = 'none';
+    el.style.background = 'transparent';
+  }
+  el.id = 'year';
+  cur.replaceWith(el);
+}
+
+async function doStartGuest() {
+  const errEl = document.getElementById('send-otp-error');
+  errEl.style.display = 'none';
+  const btn = document.getElementById('guest-btn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/guest', {});
+    _authToken = data.token;              // memory only, never written to storage
+    _isGuest = true;
+    _guestFavs = [];
+    _guestCoreSlots = {};
+    document.body.classList.add('is-guest');
+    setYearField(data.years || []);
+    ['degree', 'department'].forEach(id => {
+      const el = document.getElementById(id);
+      el.value = '';
+      el.classList.remove('has-value');
+    });
+    document.getElementById('interest').value = '';
+    document.getElementById('profile-id-label').textContent = 'Guest session';
+    document.getElementById('sign-out-btn').textContent = 'End guest session';
+    document.getElementById('guest-note').hidden = false;
+    showOnly('section-profile');
+  } catch (e) {
+    errEl.textContent = '⚠ ' + e.message;
+    errEl.style.display = '';
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
+function exitGuestMode() {
+  _isGuest = false;
+  _guestFavs = [];
+  _guestCoreSlots = {};
+  document.body.classList.remove('is-guest');
+  setYearField(null);
+  document.getElementById('sign-out-btn').textContent = 'Sign out';
+  document.getElementById('guest-note').hidden = true;
 }
 
 /* ── STEP 2: Verify OTP ─────────────────────────────────────── */
@@ -462,6 +567,7 @@ async function doVerifyOtp() {
   } catch(e) {
     errEl.textContent = '⚠ ' + e.message;
     errEl.style.display = '';
+  } finally {
     setLoading(btn, false);
   }
 }
@@ -505,6 +611,7 @@ async function recheckClashesOnSlotChange() {
       core_slot_choices: getSelectedCoreSlots(),
     });
     updated.query_fallback = _lastRecommendResponse.query_fallback;
+    updated.popularity_mode = _lastRecommendResponse.popularity_mode;
     renderResults(updated);
     if (activeKey && document.getElementById('tab-btn-' + activeKey)) {
       switchTab(activeKey);
@@ -520,6 +627,7 @@ function getCoreSlotsStorageKey() {
 }
 
 function getSavedCoreSlots() {
+  if (_isGuest) return { ..._guestCoreSlots };
   try { return JSON.parse(localStorage.getItem(getCoreSlotsStorageKey()) || '{}') || {}; }
   catch (e) { return {}; }
 }
@@ -527,6 +635,7 @@ function getSavedCoreSlots() {
 function saveCoreSlotChoice(codeKey, slotsArr) {
   const saved = getSavedCoreSlots();
   saved[codeKey] = slotsArr;
+  if (_isGuest) { _guestCoreSlots = saved; return; }
   localStorage.setItem(getCoreSlotsStorageKey(), JSON.stringify(saved));
 }
 
@@ -636,6 +745,7 @@ async function doRecommend() {
 
   const core_slot_choices = getSelectedCoreSlots();
   _pendingRecommendArgs = { degree, year, department, interest, manual_history: '', core_slot_choices };
+  if (!_isGuest) sessionStorage.setItem('dav_profile', JSON.stringify({ degree, department }));   // pre-fills the Courses page
 
   const btn = document.getElementById('submit-btn');
   setLoading(btn, true);
@@ -705,6 +815,7 @@ async function doSignOut() {
   _authToken = null;
   sessionStorage.removeItem('dav_token');
   sessionStorage.removeItem('dav_sid');
+  if (_isGuest) exitGuestMode();
 
   // Reset all form fields
   ['student_id_otp','otp_input','interest','manual_history','feedback_text'].forEach(id => {
@@ -744,6 +855,7 @@ function renderResults(data) {
   if (is_valid !== false) {
     _lastRecommendResponse = data;
   }
+  _popularityMode = data.popularity_mode;
 
   if (data.violation_warning) {
     showToast("⚠️ Warning: You have submitted multiple invalid queries. Your account will be suspended if you submit another.", "error");
@@ -765,10 +877,10 @@ function renderResults(data) {
     grid.innerHTML = `
         <div class="empty-result" style="display:block;">
             <div class="empty-title">
-                ${title}
+                ${esc(title)}
             </div>
             <div class="empty-sub">
-                ${sub}
+                ${esc(sub)}
             </div>
         </div>
     `;
@@ -863,6 +975,7 @@ function emptyMsg(key) {
 
 /* ── Favourites Controller ──────────────────────────────────── */
 let _favsData = null;
+let _popularityMode;   // set from /api/recommend: people score is department popularity (2nd-year batch)
 let _activeFavTab = 'eligible';
 
 function isFavourite(code) {
@@ -977,33 +1090,6 @@ async function showFavouritesModal() {
 }
 function closeFavouritesModal() {
   document.getElementById('favs-modal').style.display = 'none';
-}
-function removeFromFavs(btn, code) {
-  try {
-    let favs = getFavouritesList();
-    favs = favs.filter(f => f.code !== code);
-    saveFavouritesList(favs);
-    
-    // Update active page stars
-    document.querySelectorAll('.fav-star-btn').forEach(starBtn => {
-      if (starBtn.getAttribute('data-fav-code') === code) {
-        starBtn.textContent = '☆';
-        starBtn.style.color = 'var(--ts)';
-      }
-    });
-
-    // Update modal list view
-    if (_favsData) {
-      for (const key of ['eligible', 'i_a_r', 't_s_c', 'rejected']) {
-        if (_favsData[key]) {
-          _favsData[key] = _favsData[key].filter(c => c.code !== code);
-        }
-      }
-      renderFavsResults();
-    }
-  } catch (e) {
-    console.error('Failed to remove favourite:', e);
-  }
 }
 function renderFavsResults() {
   if (!_favsData) return;
@@ -1142,7 +1228,7 @@ function buildEntry(c, section, isMinorMode, isLast) {
       <span class="entry-name">: ${esc(c.name)}</span>
       ${minorLabelHtml}
       <span class="entry-actions" style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-        <button data-fav-code="${esc(c.code)}" class="fav-star-btn" style="background:none;border:none;cursor:pointer;font-size:20px;padding:4px;line-height:1;${starColor}outline:none;" onclick="event.stopPropagation(); toggleFavourite(this, '${esc(c.code)}', '${esc(c.name)}')">${starIcon}</button>
+        <button data-fav-code="${esc(c.code)}" data-fav-name="${esc(c.name)}" class="fav-star-btn" style="background:none;border:none;cursor:pointer;font-size:20px;padding:4px;line-height:1;${starColor}outline:none;" onclick="event.stopPropagation(); toggleFavourite(this, this.dataset.favCode, this.dataset.favName)">${starIcon}</button>
         <span class="entry-chevron" onclick="event.stopPropagation(); toggleEntry(this.closest('.entry'))">&#9662;</span>
       </span>
     </div>`;
@@ -1152,15 +1238,16 @@ function buildEntry(c, section, isMinorMode, isLast) {
     html += `<div class="entry-div-wrap"><select class="div-select" onclick="event.stopPropagation()" onchange="switchDivision(this)">`;
     (c.divisions || []).forEach((d, i) => {
       const instrSuffix = (d.division && !d.is_minor) ? ` — ${esc(cleanInstructor(d.instructor))}` : '';
-      html += `<option value="${i}" data-slot-num="${esc(d.slot_num||'N/A')}" data-instructor="${esc(cleanInstructor(d.instructor))}" data-is-minor="${d.is_minor?'true':'false'}">${esc(d.label)}${instrSuffix}</option>`;
+      html += `<option value="${i}"${i === (c.default_idx || 0) ? ' selected' : ''} data-slot-num="${esc(d.slot_num||'N/A')}" data-instructor="${esc(cleanInstructor(d.instructor))}" data-is-minor="${d.is_minor?'true':'false'}">${esc(d.label)}${instrSuffix}</option>`;
     });
     html += `</select></div>`;
   }
 
-  /* ── meta ── */
+  /* ── meta (slot/instructor of the division the dropdown starts on) ── */
+  const shownDiv = (c.divisions || []).length ? defDivObj : c;
   html += `<div class="entry-meta">
-    <strong>Slot</strong>&nbsp;:&nbsp;<span class="div-slot">${esc(cleanSlot(c.slot))}</span><br>
-    <span class="div-staff">${staffHtml(c.instructor)}</span>
+    <strong>Slot</strong>&nbsp;:&nbsp;<span class="div-slot">${esc(cleanSlot(shownDiv.slot || c.slot))}</span><br>
+    <span class="div-staff">${staffHtml(shownDiv.instructor || c.instructor)}</span>
   </div>`;
 
   /* ── equiv ── */
@@ -1215,6 +1302,11 @@ function buildEntry(c, section, isMinorMode, isLast) {
     html += `<div class="entry-reason">&#9888; ${esc(c.reason)}</div>`;
   }
 
+  /* ── guest session: the prerequisite that was not checked ── */
+  if (c.guest_prereq) {
+    html += `<div class="guest-prereq">&#9432;&nbsp;Prerequisite: <strong>${esc(c.guest_prereq)}</strong> &middot; not checked in guest mode</div>`;
+  }
+
   /* ── tsc clash msg ── */
   if (section === 'tsc' && c.clashing_with) {
     html += `<div class="entry-clash-msg">&#9203;&nbsp;Time slot clashes with <span class="clash-courses">${esc((c.clashing_with||[]).join(', '))}</span></div>`;
@@ -1229,10 +1321,14 @@ function buildEntry(c, section, isMinorMode, isLast) {
   }
 
   if ((c.norm_ps || 0) > 0) {
-    const _batch = parseInt(document.getElementById('year').value, 10);
-    const _now   = new Date();
-    const _acadYear = _now.getMonth() >= 6 ? _now.getFullYear() : _now.getFullYear() - 1;
-    const _psLabel  = (_acadYear - _batch === 1) ? 'Popularity Score' : 'Co-enrollment Score';
+    let _isPopularity = _popularityMode;
+    if (_isPopularity === undefined) {   // older backend without popularity_mode: estimate from the date
+      const _batch = parseInt(document.getElementById('year').value, 10);
+      const _now   = new Date();
+      const _acadYear = _now.getMonth() >= 6 ? _now.getFullYear() : _now.getFullYear() - 1;
+      _isPopularity = (_acadYear - _batch === 1);
+    }
+    const _psLabel  = _isPopularity ? 'Popularity Score' : 'Co-enrollment Score';
     scores.push(
       `<span><strong>${_psLabel}</strong>: ${((c.norm_ps || 0) * 100).toFixed(1)}% &nbsp</span>`
     );
@@ -1304,7 +1400,10 @@ function buildGradeStats(gradeStats) {
 function initSelects() {
   document.querySelectorAll('.field select').forEach(function(sel) {
     function upd() { sel.classList.toggle('has-value', !!sel.value); }
-    sel.addEventListener('change', upd);
+    if (!sel.dataset.bound) {
+      sel.addEventListener('change', upd);
+      sel.dataset.bound = '1';
+    }
     upd();
   });
 }
@@ -1491,8 +1590,13 @@ document.addEventListener('keydown', function(e) {
   if (e.key !== 'Enter') return;
   const sendOtpSection   = document.getElementById('section-send-otp');
   const verifyOtpSection = document.getElementById('section-verify-otp');
-  if (sendOtpSection   && sendOtpSection.style.display   !== 'none') { e.preventDefault(); doSendOtp(); }
-  else if (verifyOtpSection && verifyOtpSection.style.display !== 'none') { e.preventDefault(); doVerifyOtp(); }
+  if (sendOtpSection && sendOtpSection.style.display !== 'none') {
+    e.preventDefault();
+    if (!document.getElementById('send-otp-btn').disabled) doSendOtp();
+  } else if (verifyOtpSection && verifyOtpSection.style.display !== 'none') {
+    e.preventDefault();
+    if (!document.getElementById('verify-otp-btn').disabled) doVerifyOtp();
+  }
 });
 
 /* ── Session restore on load ─────────────────────────────────── */
@@ -1552,14 +1656,17 @@ const TOUR_STEPS = [
     text:  'Open Favourites from the top bar whenever you want to review the eligibility and clashes of the courses you saved.' },
   { target: 'a.nav-docs-link[href="/documentation"]',
     title: 'Everything in detail lives in Documentation',
-    text:  'It explains how recommendations, eligibility checks and filters work, and covers more than these tips. It will not open now; visit it whenever you like.' }
+    text:  'It explains how recommendations, eligibility checks and filters work, and covers more than these tips. It will not open now; visit it whenever you like.' },
+  { target: 'a.nav-docs-link[href="/courses.html"]',
+    title: 'Browse, filter & export all courses',
+    text:  'Want to explore the full catalogue yourself? Open Courses from the top bar to filter by department, batch year, minor, slot, grading, or class size — then export your filtered list as a CSV and upload it to your own LLM for deeper analysis.' }
 ];
 
 let _tourChecked = false;
 let _tour = null;
 
 async function maybeStartTour() {
-  if (_tourChecked || !_authToken) return;
+  if (_tourChecked || !_authToken || _isGuest) return;
   _tourChecked = true;                       // at most one check per page load
   try {
     const st = await api('/api/onboarding/status', {});
