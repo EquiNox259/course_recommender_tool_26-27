@@ -209,16 +209,15 @@
   <div id="section-manual-history" class="card fade-up" style="display:none">
     <div class="manual-alert">
       <div class="manual-alert-inner">
-        <span class="manual-warn-icon">⚠</span>
         <div>
-          <div class="sec-label">Student ID Not Found</div>
-          <p class="manual-alert-text">Enter your completed course codes below, separated by commas.</p>
+          <div class="sec-label" id="manual-title">Student ID Not Found</div>
+          <p class="manual-alert-text" id="manual-text">Enter your completed course codes below, separated by commas.</p>
         </div>
       </div>
     </div>
     <div class="field field-full" style="margin-top:20px">
       <textarea id="manual_history" placeholder=" " rows="3"></textarea>
-      <label for="manual_history">Completed Course Codes</label>
+      <label for="manual_history" id="manual-label">Completed Course Codes</label>
     </div>
     <div class="chip-example">
       <span class="chip-ex-label">Example format:</span>
@@ -323,6 +322,7 @@ const AUTH_LIFETIME_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 /* ── Pending recommend args (for manual-history retry) ───────── */
 let _pendingRecommendArgs = null;
+let _manualSubmitted = false;   // the student has already answered the manual-courses card in this sign-in
 function getFavouritesKey() {
   const sid = sessionStorage.getItem('dav_sid') || '';
   return sid ? `fav_courses_${sid}` : 'fav_courses';
@@ -744,7 +744,11 @@ async function doRecommend() {
   }
 
   const core_slot_choices = getSelectedCoreSlots();
-  _pendingRecommendArgs = { degree, year, department, interest, manual_history: '', core_slot_choices };
+  _pendingRecommendArgs = {
+    degree, year, department, interest, core_slot_choices,
+    manual_history: _manualSubmitted ? document.getElementById('manual_history').value.trim() : '',
+    manual_submitted: _manualSubmitted,
+  };
   if (!_isGuest) sessionStorage.setItem('dav_profile', JSON.stringify({ degree, department }));   // pre-fills the Courses page
 
   const btn = document.getElementById('submit-btn');
@@ -752,6 +756,7 @@ async function doRecommend() {
   try {
     const data = await api('/api/recommend', _pendingRecommendArgs);
     if (data.need_manual_history) {
+      setManualCard(data);
       showOnly('section-manual-history');
       setLoading(btn, false);
       return;
@@ -771,10 +776,33 @@ async function doRecommend() {
 }
 
 /* ── STEP 3b: Re-run with manual course history ─────────────── */
+function setManualCard(data) {
+  // Same card, worded for what the server needs: electives on top of the history on file, or the whole history.
+  const term = data.term_label || 'this semester';
+  const el = id => document.getElementById(id);
+  if (data.manual_reason === 'electives') {
+    el('manual-title').textContent = 'Please add Your Autumn Semester Electives';
+    el('manual-text').textContent  = `We could not obtain your course history for the previous semester (${term}). Kindly enter the elective courses you took that semester, separated by commas. You may leave it blank if you took none.`;
+    el('manual-label').textContent = `Elective Course Codes (${term})`;
+  } else if (data.manual_reason === 'history_missing') {
+    el('manual-title').textContent = 'Course History Not Found';
+    el('manual-text').textContent  = `We could not find your course record. Enter the course codes you have completed or are taking in ${term}, separated by commas.`;
+    el('manual-label').textContent = 'Completed Course Codes';
+  } else {
+    el('manual-title').textContent = 'Student ID Not Found';
+    el('manual-text').textContent  = 'Enter your completed course codes below, separated by commas.';
+    el('manual-label').textContent = 'Completed Course Codes';
+  }
+}
+
 async function doRecommendWithManualHistory() {
   if (!_pendingRecommendArgs) return;
   const manual = document.getElementById('manual_history').value.trim();
-  const body = { ..._pendingRecommendArgs, manual_history: manual };
+  // Keep the answer: clash re-checks and later runs send it too, and the card is not asked again
+  _manualSubmitted = true;
+  _pendingRecommendArgs.manual_history = manual;
+  _pendingRecommendArgs.manual_submitted = true;
+  const body = { ..._pendingRecommendArgs };
   try {
     const data = await api('/api/recommend', body);
     
@@ -822,6 +850,7 @@ async function doSignOut() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  _manualSubmitted = false;
   ['degree','year','department'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.value = ''; el.classList.remove('has-value'); }
