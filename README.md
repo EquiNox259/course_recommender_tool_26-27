@@ -55,6 +55,25 @@ Then open **http://127.0.0.1:5000** (Browse Courses: **/courses**, Favourites: *
 
 ---
 
+## IITB SSO Handoff (parallel to Webmail OTP)
+
+A parallel **IITB SSO (Gymkhana OAuth 2.0 Authorization Code)** pipeline is implemented alongside Webmail OTP and stays **disabled by default** (`SSO_ENABLED=false`). Both login methods issue the exact same signed 24-hour Bearer token (`_issue_auth_token(student_id)`).
+
+- **Full handoff guide for the IITB tech team:** [docs/IITB_SSO_HANDOFF.md](docs/IITB_SSO_HANDOFF.md)
+- **Routes:** `GET /api/auth/config`, `GET /api/auth/sso/login`, `GET /api/auth/sso/callback`
+- **To enable:** Add these to `backend/.env` (or Cloud Run secrets) and restart the backend:
+  ```env
+  SSO_ENABLED=true
+  SSO_CLIENT_ID=<from IITB / Gymkhana SSO>
+  SSO_CLIENT_SECRET=<from IITB / Gymkhana SSO>
+  SSO_REDIRECT_URI=http://127.0.0.1:5000/api/auth/sso/callback
+  ```
+- **To roll back:** Set `SSO_ENABLED=false` (hides the SSO button immediately; Webmail OTP is unaffected).
+- **UI:** Sign-in card shows explicit **Sign in with Webmail OTP** and (when enabled) **Sign in with IITB SSO** buttons with short helper tips.
+- **Session lifetime:** Tokens last **24 hours** (`max_age=86400`) and are stored in `sessionStorage` (closing the tab clears them sooner). With SSO, re-signing in is usually one click when already logged in to `sso.iitb.ac.in`.
+
+---
+
 ## Changes in this round
 
 These changes sit on top of the `spring` branch (`1cc2fca`, Spring 2026-27 update). There are three commits:

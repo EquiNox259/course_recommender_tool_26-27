@@ -81,6 +81,21 @@ FLASK_SECRET  = os.environ["FLASK_SECRET"]
 OTP_EXPIRY_SEC = int(os.environ.get("OTP_EXPIRY_SEC", 600))                    # 10 minutes
 DEV_BYPASS_OTP  = os.environ.get("DEV_BYPASS_OTP", "false").lower() == "true"
 
+# IITB SSO (Gymkhana OAuth 2.0 / OIDC) — runs in parallel to Webmail OTP when enabled.
+# Defaults are safe placeholders; set SSO_ENABLED=true and fill credentials to activate.
+SSO_ENABLED       = os.environ.get("SSO_ENABLED", "false").strip().lower() == "true"
+SSO_CLIENT_ID     = os.environ.get("SSO_CLIENT_ID", "").strip()
+SSO_CLIENT_SECRET = os.environ.get("SSO_CLIENT_SECRET", "").strip()
+SSO_REDIRECT_URI  = os.environ.get("SSO_REDIRECT_URI", "").strip()
+SSO_AUTH_URL      = os.environ.get("SSO_AUTH_URL", "https://gymkhana.iitb.ac.in/profiles/oauth/authorize/").strip()
+SSO_TOKEN_URL     = os.environ.get("SSO_TOKEN_URL", "https://gymkhana.iitb.ac.in/profiles/oauth/token/").strip()
+SSO_USERINFO_URL  = os.environ.get("SSO_USERINFO_URL", "https://gymkhana.iitb.ac.in/profiles/user/api/user/?fields=first_name,last_name,email,roll_number,username").strip()
+SSO_SCOPE         = os.environ.get("SSO_SCOPE", "basic profile ldap").strip()
+SSO_ROLL_FIELD    = os.environ.get("SSO_ROLL_FIELD", "roll_number").strip()
+SSO_EMAIL_FIELD   = os.environ.get("SSO_EMAIL_FIELD", "email").strip()
+SSO_USE_PKCE      = os.environ.get("SSO_USE_PKCE", "false").strip().lower() == "true"
+SSO_STATE_MAX_AGE = int(os.environ.get("SSO_STATE_MAX_AGE", 300))              # 5 minutes
+
 # Feedback Google Sheet
 _gsheets_json = os.environ.get("GSHEETS_SERVICE_ACCOUNT_JSON")
 if _gsheets_json:

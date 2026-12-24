@@ -72,9 +72,17 @@
       <label for="student_id_otp">Roll Number</label>
     </div>
     <button class="btn-primary" id="send-otp-btn" onclick="doSendOtp()">
-      <span class="btn-label">Send OTP &rarr;</span>
+      <span class="btn-label">Sign in with Webmail OTP &rarr;</span>
       <span class="btn-loading" hidden>Sending&hellip;</span>
     </button>
+    <p class="guest-hint">We&rsquo;ll send a 6-digit one-time code to your IITB webmail. Enter it on the next step to verify (valid for 10 minutes).</p>
+    <div id="sso-block" style="display:none">
+      <div class="guest-or" aria-hidden="true"><span>or</span></div>
+      <button type="button" class="btn-guest" id="sso-btn" onclick="doSsoLogin()">
+        <span class="btn-label">Sign in with IITB SSO &rarr;</span>
+      </button>
+      <p class="guest-hint">Redirects you to IITB Gymkhana SSO &mdash; no OTP needed. If you&rsquo;re already signed in to SSO in this browser, login is quick and automatic.</p>
+    </div>
    <!-- <div class="guest-or" aria-hidden="true"><span>or</span></div>
     <button class="btn-guest" id="guest-btn" onclick="doStartGuest()">
       <span class="btn-label">Continue as guest</span>
@@ -1816,12 +1824,68 @@ function startTour() {
   show(0);
 }
 
+/* ── IITB SSO (runs in parallel to Webmail OTP when enabled) ── */
+function doSsoLogin() {
+  window.location.href = API_BASE + '/api/auth/sso/login';
+}
+
+function handleSsoCallbackHash() {
+  const hash = window.location.hash || '';
+  if (!hash.startsWith('#sso_')) return false;
+  const params = new URLSearchParams(hash.slice(1));
+  // Clear fragment immediately so token doesn't linger in browser history
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+
+  const err = params.get('sso_error');
+  if (err) {
+    const errEl = document.getElementById('send-otp-error');
+    if (errEl) {
+      errEl.textContent = '⚠ ' + err;
+      errEl.style.display = '';
+    }
+    return false;
+  }
+
+  const token = params.get('sso_token');
+  const sid = (params.get('sid') || '').trim().toLowerCase();
+  if (!token || !sid) return false;
+
+  _isGuest = false;
+  document.body.classList.remove('is-guest');
+  _authToken = token;
+  sessionStorage.setItem('dav_token', token);
+  sessionStorage.setItem('dav_sid', sid);
+  sessionStorage.setItem('dav_token_ts', Date.now().toString());
+  if (/^\d{2}/.test(sid)) {
+    const yr = document.getElementById('year');
+    if (yr) { yr.value = '20' + sid.slice(0, 2); yr.classList.add('has-value'); }
+  }
+  const lbl = document.getElementById('profile-id-label');
+  if (lbl) lbl.textContent = 'Student Profile: ' + sid;
+  showOnly('section-profile');
+  maybeStartTour();
+  return true;
+}
+
+async function initSso() {
+  try {
+    const res = await fetch(API_BASE + '/api/auth/config');
+    if (!res.ok) return;
+    const cfg = await res.json();
+    const block = document.getElementById('sso-block');
+    if (block && cfg && cfg.sso_enabled) block.style.display = '';
+  } catch (e) { /* leave SSO button hidden if config check fails */ }
+}
+
 /* ── Boot ──────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', function() {
   initSelects();
   applyTheme(localStorage.getItem('cr-theme') === 'dark');
   initStars();
-  restoreSession();
+  if (!handleSsoCallbackHash()) {
+    restoreSession();
+  }
+  initSso();
   ['degree', 'department'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', loadCoreSlotOptions);
