@@ -647,6 +647,10 @@ def documentation():
 def courses_page():
     return _serve_page('courses.html')
 
+@app.route("/favourites")
+def favourites_page():
+    return _serve_page('favourites.html')
+
 @app.route("/about")
 def about():
     return _serve_page('about.html')
