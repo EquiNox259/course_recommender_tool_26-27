@@ -16,8 +16,9 @@ const API_BASE = (() => {
   }
   return 'https://course-recommender-tool-26-27-829419250007.asia-south1.run.app';
 })();
-const AUTH_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const AUTH_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const PAGE = 36;                              // cards rendered per batch
+const IS_FAVS_PAGE = document.body.dataset.page === 'favourites';
 const CAN_HOVER = window.matchMedia('(hover: hover) and (pointer: fine)');
 const PHONE = window.matchMedia('(max-width: 640px)');
 
@@ -134,24 +135,45 @@ function skeletons(n) {
 
 async function load() {
   $('cx-error').hidden = true;
-  skeletons(9);
+  if (IS_FAVS_PAGE && !session) {
+    $('cx-grid').setAttribute('aria-busy', 'false');
+    $('cx-grid').innerHTML = '';
+    $('cx-signin').hidden = false;
+    if ($('cx-bar')) $('cx-bar').hidden = true;
+    if ($('cx-meta')) $('cx-meta').hidden = true;
+    if ($('cx-me')) $('cx-me').hidden = true;
+    if ($('cx-no-favs')) $('cx-no-favs').hidden = true;
+    return;
+  }
+  skeletons(IS_FAVS_PAGE ? 6 : 9);
   try {
     const cat = await getJSON('/api/catalogue?v=2');
-    COURSES = cat.courses;
     DEPTS = cat.departments;
     SLOTS = cat.slots;
     BATCH_YEARS = cat.batch_years || ['2025', '2024', '2023', '2022'];
     ONLY_DEPTS = cat.only_depts || [];
     MINOR_BRANCHES = cat.minor_branches || [];
     const deptName = Object.fromEntries(DEPTS.map(d => [d.id, d.name]));
-    COURSES.forEach(c => {
+    cat.courses.forEach(c => {
       BY_ID[c.id] = c;
       c.deptName = deptName[c.dept] || '';
       const people = c.divisions.flatMap(d => d.instructors);
       c.people = [...new Set(people)];
       c.hay = norm([c.id, c.code, c.name, c.dept, c.deptName, c.people.join(' ')].join(' '));
     });
-    $('cx-sub').textContent = `${fmtInt(COURSES.length)} courses running in ${cat.semester} ${cat.year}.`;
+    if (IS_FAVS_PAGE) {
+      const favIds = new Set(favs().map(f => String(f.code || '').replace(/\s+/g, '').toUpperCase()));
+      COURSES = cat.courses.filter(c => favIds.has(c.id));
+      $('cx-sub').textContent = COURSES.length
+        ? `${fmtInt(COURSES.length)} saved ${COURSES.length === 1 ? 'course' : 'courses'} for ${cat.semester} ${cat.year}.`
+        : 'Your saved courses, with eligibility and mutual slot-clash checks.';
+      if ($('cx-bar')) $('cx-bar').hidden = COURSES.length === 0;
+      if ($('cx-meta')) $('cx-meta').hidden = COURSES.length === 0;
+      if ($('cx-no-favs')) $('cx-no-favs').hidden = COURSES.length > 0;
+    } else {
+      COURSES = cat.courses;
+      $('cx-sub').textContent = `${fmtInt(COURSES.length)} courses running in ${cat.semester} ${cat.year}.`;
+    }
     $('cx-grid').setAttribute('aria-busy', 'false');
     renderPills();
     renderMe();
@@ -168,19 +190,71 @@ $('cx-retry').addEventListener('click', load);
 
 /* ── Eligibility (signed in) ───────────────────────────────────── */
 let eligLoading = false, eligSeq = 0;
+function getSavedCoreSlots() {
+  if (!session) return {};
+  try { return JSON.parse(localStorage.getItem(`core_slots_${session.sid}`) || '{}') || {}; }
+  catch (e) { return {}; }
+}
+
 async function loadEligibility() {
   if (!session || !profile.degree || !profile.department) { renderMe(); return; }
+  if (IS_FAVS_PAGE && !COURSES.length) { STATUSES = {}; renderMe(); return; }
   const seq = ++eligSeq;
   eligLoading = true; renderMe();
   try {
-    const data = await postJSON('/api/catalogue/eligibility', { degree: profile.degree, department: profile.department });
-    if (seq !== eligSeq) return;
-    STATUSES = data.statuses || {};
-    if (F.sort === 'code') F.sort = 'elig';
+    if (IS_FAVS_PAGE) {
+      const yr = '20' + session.sid.slice(0, 2);
+      const data = await postJSON('/api/favourites-info', {
+        codes: COURSES.map(c => c.code),
+        degree: profile.degree,
+        year: yr,
+        department: profile.department,
+        manual_history: '',
+        core_slot_choices: getSavedCoreSlots(),
+      });
+      if (seq !== eligSeq) return;
+      const map = {};
+      const normId = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
+      (data.eligible || []).forEach(c => {
+        const msg = c.mutual_clash_warning || '';
+        map[normId(c.code)] = [msg ? 'clash' : 'ok', msg];
+      });
+      (data.i_a_r || []).forEach(c => {
+        const parts = [c.reason, c.mutual_clash_warning].filter(Boolean);
+        map[normId(c.code)] = ['consent', parts.join(' · ')];
+      });
+      (data.t_s_c || []).forEach(c => {
+        const core = (c.clashing_with || []).join(', ');
+        const parts = [core ? `Slot clash with ${core}` : '', c.mutual_clash_warning].filter(Boolean);
+        map[normId(c.code)] = ['clash', parts.join(' · ')];
+      });
+      (data.rejected || []).forEach(c => {
+        map[normId(c.code)] = ['no', c.reason || ''];
+      });
+      STATUSES = map;
+      if (F.sort === 'code') F.sort = 'elig';
+    } else {
+      const data = await postJSON('/api/catalogue/eligibility', { degree: profile.degree, department: profile.department });
+      if (seq !== eligSeq) return;
+      STATUSES = data.statuses || {};
+      if (F.sort === 'code') F.sort = 'elig';
+    }
   } catch (e) {
     if (seq !== eligSeq) return;
     STATUSES = null;
-    if (e.auth) { renderMe(true); eligLoading = false; apply(); return; }
+    if (e.auth) {
+      if (IS_FAVS_PAGE) {
+        $('cx-grid').innerHTML = '';
+        if ($('cx-bar')) $('cx-bar').hidden = true;
+        if ($('cx-meta')) $('cx-meta').hidden = true;
+        if ($('cx-me')) $('cx-me').hidden = true;
+        if ($('cx-no-favs')) $('cx-no-favs').hidden = true;
+        if ($('cx-signin')) $('cx-signin').hidden = false;
+        eligLoading = false;
+        return;
+      }
+      renderMe(true); eligLoading = false; apply(); return;
+    }
     toast(e.message);
   }
   eligLoading = false;
@@ -307,7 +381,12 @@ function apply() {
   $('cx-count').innerHTML = `<b>${fmtInt(VIEW.length)}</b> ${VIEW.length === 1 ? 'course' : 'courses'}` +
     (VIEW.length !== COURSES.length ? ` of ${fmtInt(COURSES.length)}` : '');
   $('cx-clear').hidden = !active;
-  $('cx-empty').hidden = VIEW.length > 0;
+  $('cx-empty').hidden = (IS_FAVS_PAGE && COURSES.length === 0) || VIEW.length > 0;
+  if (IS_FAVS_PAGE) {
+    if ($('cx-bar')) $('cx-bar').hidden = COURSES.length === 0;
+    if ($('cx-meta')) $('cx-meta').hidden = COURSES.length === 0;
+    if ($('cx-no-favs')) $('cx-no-favs').hidden = COURSES.length > 0;
+  }
 }
 
 function canonDept(d) {
@@ -355,9 +434,14 @@ function statusChip(c) {
   return `<span class="cx-status"><i class="cx-dot"></i>${STATUS[st[0]].label}</span>`;
 }
 
+function isFavId(id) {
+  return favs().some(f => String(f.code || '').replace(/\s+/g, '').toUpperCase() === id);
+}
+
 function card(c, i) {
   const el = document.createElement('div');
   const st = statusOf(c);
+  const faved = isFavId(c.id);
   el.className = 'cx-card' + (st ? ' st-' + st[0] : '');
   el.style.setProperty('--i', Math.min(i, 18));
   el.tabIndex = 0;
@@ -365,7 +449,15 @@ function card(c, i) {
   el.setAttribute('aria-label', `${c.code} ${c.name}`);
   el.dataset.id = c.id;
   el.innerHTML = `
-    <div class="cx-card-top"><span class="cx-code">${esc(c.code)}</span>${statusChip(c)}</div>
+    <div class="cx-card-top">
+      <span class="cx-code">${esc(c.code)}</span>
+      <span class="cx-card-top-right">
+        ${statusChip(c)}
+        <button type="button" class="cx-card-star${faved ? ' is-fav' : ''}" data-fav-id="${esc(c.id)}" aria-pressed="${faved}" aria-label="${faved ? 'Remove from favourites' : 'Add to favourites'}" title="${faved ? 'Remove from favourites' : 'Add to favourites'}">
+          <i class="ti ${faved ? 'ti-star-filled' : 'ti-star'}"></i>
+        </button>
+      </span>
+    </div>
     <div class="cx-name">${esc(c.name)}</div>
     <div class="cx-card-foot">
       <span class="cx-facts"><span class="cx-tag">${esc(c.dept)}</span><span>${esc(slotText(c))}</span><span>${c.credits} cr</span>${c.size != null ? `<span title="Class size in last offering">${fmtInt(c.size)} students</span>` : ''}</span>
@@ -376,10 +468,18 @@ function card(c, i) {
 
 const grid = $('cx-grid');
 grid.addEventListener('click', (e) => {
+  const star = e.target.closest('.cx-card-star');
+  if (star) {
+    e.stopPropagation();
+    const c = BY_ID[star.dataset.favId];
+    if (c) toggleFav(c);
+    return;
+  }
   const el = e.target.closest('.cx-card'); if (!el || el.classList.contains('cx-skel')) return;
   openSheet(el.dataset.id, el);
 });
 grid.addEventListener('keydown', (e) => {
+  if (e.target.closest('.cx-card-star')) return;
   if (e.key !== 'Enter' && e.key !== ' ') return;
   const el = e.target.closest('.cx-card'); if (!el) return;
   e.preventDefault(); openSheet(el.dataset.id, el);
@@ -559,13 +659,34 @@ function closeSheet() {
 
 function toggleFav(c) {
   const list = favs();
-  const i = list.findIndex(f => f.code === c.id);
+  const normId = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
+  const i = list.findIndex(f => normId(f.code) === c.id);
   if (i > -1) list.splice(i, 1); else list.push({ code: c.id, name: c.name });
   localStorage.setItem(favKey(), JSON.stringify(list));
-  const on = i === -1, btn = $('cx-fav');
-  btn.classList.toggle('is-fav', on);
-  btn.setAttribute('aria-pressed', on);
-  btn.innerHTML = `<i class="ti ${on ? 'ti-star-filled' : 'ti-star'}"></i>`;
+  const on = i === -1;
+  const sheetBtn = $('cx-fav');
+  if (sheetBtn && !sheet.hidden) {
+    sheetBtn.classList.toggle('is-fav', on);
+    sheetBtn.setAttribute('aria-pressed', on);
+    sheetBtn.innerHTML = `<i class="ti ${on ? 'ti-star-filled' : 'ti-star'}"></i>`;
+  }
+  const cardBtn = grid.querySelector(`.cx-card-star[data-fav-id="${c.id}"]`);
+  if (cardBtn) {
+    cardBtn.classList.toggle('is-fav', on);
+    cardBtn.setAttribute('aria-pressed', on);
+    cardBtn.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites');
+    cardBtn.title = on ? 'Remove from favourites' : 'Add to favourites';
+    cardBtn.innerHTML = `<i class="ti ${on ? 'ti-star-filled' : 'ti-star'}"></i>`;
+  }
+  if (IS_FAVS_PAGE && !on) {
+    COURSES = COURSES.filter(x => x.id !== c.id);
+    if (!sheet.hidden) closeSheet();
+    $('cx-sub').textContent = COURSES.length
+      ? `${fmtInt(COURSES.length)} saved ${COURSES.length === 1 ? 'course' : 'courses'}.`
+      : 'Your saved courses, with eligibility and mutual slot-clash checks.';
+    apply();
+    if (session && profile.degree && profile.department) loadEligibility();
+  }
 }
 
 /* touch: drag the sheet down to close */

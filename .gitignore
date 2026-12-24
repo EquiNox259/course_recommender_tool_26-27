@@ -33,9 +33,10 @@ output_pipeline_logger.py
 # Google Sheet JSON
 gsheets_service_account.json
 
-# Local Violations & Usage Database
+# Local Violations, Usage & Onboarding Database
 backend/dataset/violations_local.json
 backend/dataset/usage_local.json
+backend/dataset/onboarding_local.json
 
 # Local virtual environments, logs and OS/editor clutter
 venv/

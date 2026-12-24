@@ -10,6 +10,14 @@ import catalogue
 from departments import canonical_department
 from config import FLASK_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, OTP_EXPIRY_SEC, DEV_BYPASS_OTP, FEEDBACK_PATH, GSHEETS_CREDENTIALS_PATH, GSHEETS_SPREADSHEET_NAME, FRONTEND_ORIGIN
 from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC, SEMESTER, year_of_study
+from config import (
+    SSO_ENABLED, SSO_CLIENT_ID, SSO_CLIENT_SECRET, SSO_REDIRECT_URI,
+    SSO_AUTH_URL, SSO_TOKEN_URL, SSO_USERINFO_URL, SSO_SCOPE,
+    SSO_ROLL_FIELD, SSO_EMAIL_FIELD, SSO_USE_PKCE, SSO_STATE_MAX_AGE,
+)
+import base64
+import requests as http_requests
+from urllib.parse import urlencode, quote
 import gspread
 import traceback
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
@@ -50,7 +58,7 @@ def _auth_required(f, allow_guest):
         if not header.startswith("Bearer "):
             return jsonify({"error": "Not authenticated"}), 401
         try:
-            payload = signer.loads(header[7:], max_age=86400)
+            payload = signer.loads(header[7:], max_age=604800)
         except SignatureExpired:
             return jsonify({"error": "Session expired. Please verify again."}), 401
         except BadSignature:
@@ -647,6 +655,10 @@ def documentation():
 def courses_page():
     return _serve_page('courses.html')
 
+@app.route("/favourites")
+def favourites_page():
+    return _serve_page('favourites.html')
+
 @app.route("/about")
 def about():
     return _serve_page('about.html')
@@ -795,6 +807,130 @@ def api_verify_otp():
         "default_year":   default_year,
         "token":          _issue_auth_token(student_id),
     })
+
+
+@app.route("/api/auth/config", methods=["GET"])
+def api_auth_config():
+    """Public auth-method discovery so the frontend only shows IITB SSO when configured."""
+    sso_ready = bool(SSO_ENABLED and SSO_CLIENT_ID and SSO_CLIENT_SECRET and SSO_REDIRECT_URI)
+    return jsonify({
+        "otp_enabled": True,
+        "sso_enabled": sso_ready,
+    })
+
+
+def _sso_ready():
+    return bool(SSO_ENABLED and SSO_CLIENT_ID and SSO_CLIENT_SECRET and SSO_REDIRECT_URI)
+
+
+def _sso_error_redirect(message):
+    return redirect(f"{FRONTEND_ORIGIN.rstrip('/')}/#sso_error={quote(str(message))}", code=302)
+
+
+def _extract_sso_student_id(profile):
+    """Map an IITB SSO userinfo payload to a normalized lowercase roll number / student ID."""
+    if not isinstance(profile, dict):
+        return ""
+    for field in (SSO_ROLL_FIELD, "roll_number", "username"):
+        val = str(profile.get(field) or "").strip().lower()
+        if val:
+            return val
+    email = str(profile.get(SSO_EMAIL_FIELD) or profile.get("email") or "").strip().lower()
+    if "@" in email:
+        return email.split("@", 1)[0].strip()
+    return ""
+
+
+@app.route("/api/auth/sso/login", methods=["GET"])
+def api_sso_login():
+    """Start the IITB SSO (OAuth 2.0 Authorization Code) flow."""
+    if not _sso_ready():
+        return _sso_error_redirect("IITB SSO is not enabled on this server yet.")
+
+    state_payload = {"typ": "sso_state", "n": secrets.token_urlsafe(12)}
+    params = {
+        "client_id":     SSO_CLIENT_ID,
+        "redirect_uri":  SSO_REDIRECT_URI,
+        "response_type": "code",
+        "scope":         SSO_SCOPE,
+    }
+    if SSO_USE_PKCE:
+        verifier = secrets.token_urlsafe(48)
+        digest = hashlib.sha256(verifier.encode("ascii")).digest()
+        challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+        state_payload["cv"] = verifier
+        params["code_challenge"] = challenge
+        params["code_challenge_method"] = "S256"
+
+    params["state"] = signer.dumps(state_payload)
+    sep = "&" if "?" in SSO_AUTH_URL else "?"
+    return redirect(f"{SSO_AUTH_URL}{sep}{urlencode(params)}", code=302)
+
+
+@app.route("/api/auth/sso/callback", methods=["GET"])
+def api_sso_callback():
+    """Exchange the SSO authorization code, verify identity, and issue the app's Bearer token."""
+    if not _sso_ready():
+        return _sso_error_redirect("IITB SSO is not enabled on this server yet.")
+
+    err = request.args.get("error")
+    if err:
+        return _sso_error_redirect(request.args.get("error_description") or "SSO sign-in was cancelled.")
+
+    code = (request.args.get("code") or "").strip()
+    raw_state = (request.args.get("state") or "").strip()
+    if not code or not raw_state:
+        return _sso_error_redirect("Missing authorization code or state from SSO.")
+
+    try:
+        state_payload = signer.loads(raw_state, max_age=SSO_STATE_MAX_AGE)
+    except SignatureExpired:
+        return _sso_error_redirect("SSO sign-in timed out. Please try again.")
+    except BadSignature:
+        return _sso_error_redirect("Invalid SSO state. Please try again.")
+
+    if state_payload.get("typ") != "sso_state":
+        return _sso_error_redirect("Invalid SSO state payload.")
+
+    token_data = {
+        "grant_type":    "authorization_code",
+        "code":          code,
+        "redirect_uri":  SSO_REDIRECT_URI,
+        "client_id":     SSO_CLIENT_ID,
+        "client_secret": SSO_CLIENT_SECRET,
+    }
+    if SSO_USE_PKCE and state_payload.get("cv"):
+        token_data["code_verifier"] = state_payload["cv"]
+
+    try:
+        tok_resp = http_requests.post(SSO_TOKEN_URL, data=token_data, timeout=15)
+        tok_resp.raise_for_status()
+        access_token = (tok_resp.json() or {}).get("access_token", "")
+        if not access_token:
+            return _sso_error_redirect("SSO did not return an access token.")
+
+        prof_resp = http_requests.get(
+            SSO_USERINFO_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=15,
+        )
+        prof_resp.raise_for_status()
+        profile = prof_resp.json() or {}
+    except Exception as e:
+        print(f"[SSO ERROR] {e}")
+        return _sso_error_redirect("Could not complete IITB SSO sign-in. Please try Webmail OTP instead.")
+
+    student_id = _extract_sso_student_id(profile)
+    if not student_id:
+        return _sso_error_redirect("SSO profile did not include a roll number or email.")
+
+    with _violations_lock:
+        if student_id in _local_violations and _local_violations[student_id].get("banned"):
+            return _sso_error_redirect("Access Denied: Your account has been suspended due to repeated policy violations.")
+
+    token = _issue_auth_token(student_id)
+    # Deliver via URL fragment (#) so the token is never sent to server access logs or Referer headers.
+    return redirect(f"{FRONTEND_ORIGIN.rstrip('/')}/#sso_token={quote(token)}&sid={quote(student_id)}", code=302)
 
 
 @app.route("/api/guest", methods=["POST", "OPTIONS"])

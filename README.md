@@ -13,6 +13,7 @@ SMTP_PORT=25
 SMTP_USER=dev
 SMTP_PASS=dev
 FLASK_SECRET=change-me-local-only
+DEV_BYPASS_OTP=true
 "@ | Set-Content backend\.env
 cd backend; python app.py
 ```
@@ -20,22 +21,56 @@ cd backend; python app.py
 **macOS / Linux**
 ```bash
 python3 -m venv venv && source venv/bin/activate && pip install -r backend/requirements.txt
-printf 'SMTP_HOST=localhost\nSMTP_PORT=25\nSMTP_USER=dev\nSMTP_PASS=dev\nFLASK_SECRET=change-me-local-only\n' > backend/.env
+printf 'SMTP_HOST=localhost\nSMTP_PORT=25\nSMTP_USER=dev\nSMTP_PASS=dev\nFLASK_SECRET=change-me-local-only\nDEV_BYPASS_OTP=true\n' > backend/.env
 cd backend && python app.py
 ```
 
-Then open **http://127.0.0.1:5000**. Flask serves the frontend and the API on the same port.
+Then open **http://127.0.0.1:5000** (Browse Courses: **/courses**, Favourites: **/favourites**). Flask serves the frontend and the API on the same port.
 
-- With `SMTP_HOST=localhost`, no OTP email is sent: entering a roll number signs you in directly (`DEV_BYPASS_OTP`). Or use **Continue as guest**.
+- If Windows runs low on virtual memory / hits OpenBLAS allocation errors, launch without the duplicate reloader process:
+  ```powershell
+  $env:OPENBLAS_NUM_THREADS="1"; $env:OMP_NUM_THREADS="1"; flask --app app run --no-reload
+  ```
+- `DEV_BYPASS_OTP` defaults to `false`; set `DEV_BYPASS_OTP=true` in `backend/.env` for local sign-in without sending OTP emails.
 - `backend/.env` is gitignored. Never commit real SMTP or secret values.
 - Optional settings for `backend/.env`:
   - `GEMINI_API_KEY`: turns on the Gemini query rewrite and relevance filter. Without it, those steps are skipped and you get the plain ranked results. The recommender itself still works.
-  - `GSHEETS_CREDENTIALS_PATH`: the Google Sheets service account file used for feedback. Without it, the server logs a warning at startup and feedback isn't saved. Everything else works.
+  - `GSHEETS_CREDENTIALS_PATH`: the Google Sheets service account file used for feedback/usage/onboarding. Without it, the server logs a warning at startup and falls back to local JSON files.
   - `SEMESTER` (`Autumn`/`Spring`, default `Spring`) and `ACADEMIC_YEAR_START` (default `2026`): pick which data files are loaded.
-  - `ALLOW_GUEST=false`: turns guest sessions off.
+  - `ALLOW_GUEST=true`: re-enables guest sessions (currently `false` by default and hidden in the UI).
   - `GUEST_SESSION_SEC` (default `14400`): how long a guest session lasts.
 - The first start takes a minute while the embedding model and data load.
 - After the first time, you only need to activate the venv and run `python app.py` from `backend/`.
+
+---
+
+## Latest updates
+
+- **Standalone Favourites page (`/favourites`):** Replaced the popup modal with a full page modeled after Browse Courses, requiring sign-in, showing live eligibility + mutual slot clashes via `/api/favourites-info`, and linked from the top navbar on all pages.
+- **Card favourite stars:** Added a top-right star toggle to every card on `/courses` and `/favourites`, synced with the details sheet.
+- **Empty-state shortcuts:** Added **Browse Recommender** next to **Browse Courses** on `/favourites`.
+- **Browse Courses improvements:** Removed malformed restriction chips from Course Type, added **Open to** (batch year & department-only) and **Minor** (department dropdown + Pure M-tag / Minor basket electives) filters, and added class size on cards.
+- **Merged `origin/main`:** Kept `main`'s hidden guest login defaults, `DEV_BYPASS_OTP=false` default, removed Export CSV button, and Elective Banner / `merge_course_history()` prompt; kept `ONBOARDING_TOUR_VERSION = 2` with the 8th tour tip pointing to Courses.
+- **Cleanup:** Removed stale test/scratch scripts (`backend/run_tests.py`, `test_pipeline.py`), cleared `__pycache__` directories, and gitignored `backend/dataset/onboarding_local.json`.
+
+---
+
+## IITB SSO Handoff (parallel to Webmail OTP)
+
+A parallel **IITB SSO (Gymkhana OAuth 2.0 Authorization Code)** pipeline is implemented alongside Webmail OTP and stays **disabled by default** (`SSO_ENABLED=false`). Both login methods issue the exact same signed 24-hour Bearer token (`_issue_auth_token(student_id)`).
+
+- **Full handoff guide for the IITB tech team:** [docs/IITB_SSO_HANDOFF.md](docs/IITB_SSO_HANDOFF.md)
+- **Routes:** `GET /api/auth/config`, `GET /api/auth/sso/login`, `GET /api/auth/sso/callback`
+- **To enable:** Add these to `backend/.env` (or Cloud Run secrets) and restart the backend:
+  ```env
+  SSO_ENABLED=true
+  SSO_CLIENT_ID=<from IITB / Gymkhana SSO>
+  SSO_CLIENT_SECRET=<from IITB / Gymkhana SSO>
+  SSO_REDIRECT_URI=http://127.0.0.1:5000/api/auth/sso/callback
+  ```
+- **To roll back:** Set `SSO_ENABLED=false` (hides the SSO button immediately; Webmail OTP is unaffected).
+- **UI:** Sign-in card shows explicit **Sign in with Webmail OTP** and (when enabled) **Sign in with IITB SSO** buttons with short helper tips.
+- **Session lifetime:** Tokens last **24 hours** (`max_age=86400`) and are stored in `sessionStorage` (closing the tab clears them sooner). With SSO, re-signing in is usually one click when already logged in to `sso.iitb.ac.in`.
 
 ---
 

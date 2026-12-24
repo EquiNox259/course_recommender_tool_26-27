@@ -228,6 +228,26 @@ html { scrollbar-gutter: stable; }
 .cx-card:active { transform: translateY(0) scale(.995); }
 
 .cx-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cx-card-top-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cx-card-star {
+  width: 28px; height: 28px; border-radius: 999px; border: 0;
+  background: transparent; color: var(--tm); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 16px; line-height: 1; padding: 0; flex-shrink: 0;
+  transition: color .18s ease, background-color .18s ease, transform .14s ease;
+}
+.cx-card-star:hover { color: #f59e0b; background: var(--ph); }
+.cx-card-star:active { transform: scale(.9); }
+.cx-card-star.is-fav { color: #f59e0b; }
+.cx-card-star:focus-visible { outline: 2px solid var(--gr); outline-offset: 1px; }
+a.cx-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.cx-empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+a.cx-btn.cx-btn-ghost, .cx-btn.cx-btn-ghost {
+  background: var(--pc); color: var(--tp); border: 1px solid var(--bc);
+}
+a.cx-btn.cx-btn-ghost:hover, .cx-btn.cx-btn-ghost:hover {
+  border-color: var(--gr); color: var(--gr); background: var(--ph);
+}
 .cx-code {
   font: 500 13px 'IBM Plex Mono', monospace;
   letter-spacing: .4px;
