@@ -55,7 +55,7 @@ GRADES_2024_PATH, GRADES_2025_PATH = (path for _, path in GRADES_SOURCES)   # ol
 
 
 # Guest sessions (no sign-in, no history, nothing stored). Set ALLOW_GUEST=false to turn them off.
-ALLOW_GUEST = os.environ.get("ALLOW_GUEST", "true").strip().lower() == "true"
+ALLOW_GUEST = os.environ.get("ALLOW_GUEST", "false").strip().lower() == "true"
 GUEST_SESSION_SEC = int(os.environ.get("GUEST_SESSION_SEC", 4 * 3600))
 
 
@@ -79,7 +79,7 @@ SMTP_USER     = os.environ["SMTP_USER"]
 SMTP_PASS     = os.environ["SMTP_PASS"]
 FLASK_SECRET  = os.environ["FLASK_SECRET"]
 OTP_EXPIRY_SEC = int(os.environ.get("OTP_EXPIRY_SEC", 600))                    # 10 minutes
-DEV_BYPASS_OTP  = os.environ.get("DEV_BYPASS_OTP", "true" if SMTP_HOST == "localhost" else "false").lower() == "true"
+DEV_BYPASS_OTP  = os.environ.get("DEV_BYPASS_OTP", "false").lower() == "true"
 
 # Feedback Google Sheet
 _gsheets_json = os.environ.get("GSHEETS_SERVICE_ACCOUNT_JSON")

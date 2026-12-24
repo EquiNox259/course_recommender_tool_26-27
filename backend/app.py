@@ -9,7 +9,7 @@ from eligibility.rules import recommender as eligibility_recommender, get_core_c
 import catalogue
 from departments import canonical_department
 from config import FLASK_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, OTP_EXPIRY_SEC, DEV_BYPASS_OTP, FEEDBACK_PATH, GSHEETS_CREDENTIALS_PATH, GSHEETS_SPREADSHEET_NAME, FRONTEND_ORIGIN
-from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC
+from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC, SEMESTER, year_of_study
 import gspread
 import traceback
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
@@ -525,6 +525,27 @@ def parse_history_codes(item):
         codes = _COMPACT_CODE.findall(s.split()[0])
     return codes
 
+def merge_course_history(automated_history, manual_history_raw):
+    """
+    History on file plus any course codes the student typed in (comma, semicolon or
+    line separated). Typed codes are added to the history on file; they never replace it.
+    """
+    merged = list(automated_history or [])
+    seen = {re.sub(r"\s+", "", str(c)).upper() for c in merged}
+    for code in re.split(r"[,;\n]+", manual_history_raw or ""):
+        code = code.strip().upper()
+        key = re.sub(r"\s+", "", code)
+        if key and key not in seen:
+            seen.add(key)
+            merged.append(code)
+    return merged
+
+
+def current_term_label():
+    """The semester whose courses are not in the history file yet, e.g. 'Autumn 2026' while registering for Spring 2026-27."""
+    return f"Autumn {ACADEMIC_YEAR_START}" if str(SEMESTER).strip().lower() == "spring" else f"Spring {ACADEMIC_YEAR_START}"
+
+
 def resolve_student_email(student_id):
     """
     Return the registered webmail corresponding to a given roll number.
@@ -836,13 +857,27 @@ def api_recommend():
         if problem:
             return jsonify({"error": problem}), 400
 
+    # --- 2. AUTOMATED BACKGROUND LOOKUP ---
+    automated_history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
+    print(f"[AUTOMATION] Resolved history for {student_id}: {automated_history}")
+
+    # Students outside their 2nd year: this semester's courses are not on file (only the core courses are
+    # filled in), so ask for the electives once before generating anything. Nothing is counted yet.
+    if not is_guest and not data.get("manual_submitted"):
+        _yos = year_of_study(year)
+        if _yos is not None and _yos != 2:
+            return jsonify({
+                "need_manual_history": True,
+                "manual_reason": "electives" if automated_history else "history_missing",
+                "term_label": current_term_label(),
+            })
+
     # Log usage count for active student
     if not is_guest:
         record_query_use(student_id)
 
-    # --- 2. AUTOMATED BACKGROUND LOOKUP ---
-    automated_history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
-    print(f"[AUTOMATION] Resolved history for {student_id}: {automated_history}")
+    manual_history_raw = "" if is_guest else data.get("manual_history", "")
+    full_history = merge_course_history(automated_history, manual_history_raw)
 
     query_fallback   = False
     _processed = None
@@ -900,7 +935,7 @@ def api_recommend():
     try:
         desired_courses, is_valid, reject_reason, is_minor_query, minor_type_map = get_candidate_courses(
             query=interest,
-            student_history=automated_history,
+            student_history=full_history,
             top_k=60,                
             w_rrf=w_rrf,
             w_ps=w_ps,
@@ -930,12 +965,6 @@ def api_recommend():
             "is_banned": banned
         })
 
-    # --- Manual history (second phase) ---
-    manual_history_raw = "" if is_guest else data.get("manual_history", "")
-    manual_course_history = None
-    if manual_history_raw:
-        manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
-
     # --- 4. ELIGIBILITY GATEWAY & SCORING ---
     core_slot_choices = data.get("core_slot_choices") or None
     output = eligibility_recommender(
@@ -944,7 +973,7 @@ def api_recommend():
         year=year,
         department=department,
         desired_courses=desired_courses,
-        manual_course_history=manual_course_history or automated_history,
+        manual_course_history=full_history,
         w_rrf=w_rrf,
         w_ps=w_ps,
         prefer_minor_division = is_minor_query,
@@ -956,7 +985,7 @@ def api_recommend():
     if "need_manual_history" in output:
         return jsonify({"need_manual_history": True})
 
-    course_history = output.get("course_history", automated_history)
+    course_history = output.get("course_history", full_history)
     eligible = output.get("eligible", [])
     i_a_r    = output.get("i_a_r", [])
     t_s_c    = output.get("t_s_c", [])
@@ -1011,9 +1040,7 @@ def api_recheck_clashes():
 
     automated_history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
     manual_history_raw = "" if is_guest else data.get("manual_history", "")
-    manual_course_history = None
-    if manual_history_raw:
-        manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
+    full_history = merge_course_history(automated_history, manual_history_raw)
 
     desired_courses = [
         {
@@ -1035,7 +1062,7 @@ def api_recheck_clashes():
         year=year,
         department=department,
         desired_courses=desired_courses,
-        manual_course_history=manual_course_history or automated_history,
+        manual_course_history=full_history,
         w_rrf=0.0,
         w_ps=0.0,
         prefer_minor_division=is_minor_mode,
@@ -1089,10 +1116,7 @@ def api_favourites_info():
     # Retrieve student history (guests have none)
     automated_history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
     manual_history_raw = "" if is_guest else data.get("manual_history", "")
-    manual_course_history = None
-    if manual_history_raw:
-        manual_course_history = [c.strip().upper() for c in manual_history_raw.split(",") if c.strip()]
-    history = manual_course_history or automated_history
+    history = merge_course_history(automated_history, manual_history_raw)
 
     # Clean and filter codes
     clean_codes = list({str(c).strip().upper() for c in codes if c})
