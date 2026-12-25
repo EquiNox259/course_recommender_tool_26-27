@@ -9,7 +9,7 @@ from eligibility.rules import recommender as eligibility_recommender, get_core_c
 import catalogue
 from departments import canonical_department
 from config import FLASK_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, OTP_EXPIRY_SEC, DEV_BYPASS_OTP, FEEDBACK_PATH, GSHEETS_CREDENTIALS_PATH, GSHEETS_SPREADSHEET_NAME, FRONTEND_ORIGIN
-from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC, SEMESTER, year_of_study
+from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC, SEMESTER, year_of_study, MANUAL_ENTRY_ID_PREFIXES
 from config import (
     SSO_ENABLED, SSO_CLIENT_ID, SSO_CLIENT_SECRET, SSO_REDIRECT_URI,
     SSO_AUTH_URL, SSO_TOKEN_URL, SSO_USERINFO_URL, SSO_SCOPE,
@@ -997,11 +997,12 @@ def api_recommend():
     automated_history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
     print(f"[AUTOMATION] Resolved history for {student_id}: {automated_history}")
 
-    # Students outside their 2nd year: this semester's courses are not on file (only the core courses are
-    # filled in), so ask for the electives once before generating anything. Nothing is counted yet.
+    # Students outside their 2nd year, plus the roll-number groups in MANUAL_ENTRY_ID_PREFIXES: this semester's
+    # courses are not on file (only the core courses are filled in), so ask for the electives once before
+    # generating anything. Nothing is counted yet.
     if not is_guest and not data.get("manual_submitted"):
         _yos = year_of_study(year)
-        if _yos is not None and _yos != 2:
+        if (_yos is not None and _yos != 2) or student_id.lower().startswith(MANUAL_ENTRY_ID_PREFIXES):
             return jsonify({
                 "need_manual_history": True,
                 "manual_reason": "electives" if automated_history else "history_missing",

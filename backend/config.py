@@ -58,6 +58,12 @@ GRADES_2024_PATH, GRADES_2025_PATH = (path for _, path in GRADES_SOURCES)   # ol
 ALLOW_GUEST = os.environ.get("ALLOW_GUEST", "false").strip().lower() == "true"
 GUEST_SESSION_SEC = int(os.environ.get("GUEST_SESSION_SEC", 4 * 3600))
 
+# Roll-number prefixes (comma separated, any case) whose students are asked for their current electives
+# even though they are in their 2nd year, because their latest courses are not on file.
+MANUAL_ENTRY_ID_PREFIXES = tuple(
+    p.strip().lower() for p in os.environ.get("MANUAL_ENTRY_ID_PREFIXES", "25b18").split(",") if p.strip()
+)
+
 
 def year_of_study(batch_year):
     """Year of study in this academic year for a batch (joining year), e.g. 2025 -> 2 in 2026-27; None if unknown."""
