@@ -111,7 +111,7 @@
             </button>
             <div class="rm-popover rm-pop-right" id="rm-more-pop" hidden>
               <button type="button" class="rm-pop-item" id="rm-act-profile"><i class="ti ti-user"></i> Edit profile &amp; past courses</button>
-              <button type="button" class="rm-pop-item" id="rm-act-tour"><i class="ti ti-map"></i> Take a quick tour</button>
+              <button type="button" class="rm-pop-item" id="rm-act-tour"><i class="ti ti-map"></i> Review tutorial</button>
               <button type="button" class="rm-pop-item" id="rm-act-suggest"><i class="ti ti-sparkles"></i> Preview suggestions</button>
               <div class="rm-pop-sep"></div>
               <button type="button" class="rm-pop-item rm-pop-danger" id="rm-act-reset"><i class="ti ti-trash"></i> Reset planned courses...</button>
@@ -202,7 +202,7 @@
       <option value="Spring">Spring</option>
     </select>
   </div>
-  <p class="rm-drawer-hint">Drag any course into a semester, or use <strong>+ Sem</strong>.</p>
+  <p class="rm-drawer-hint"><span class="rm-hint-desktop">Drag any course into a semester, or use <strong>+ Sem</strong>.</span><span class="rm-hint-mobile">Tap <strong>+ Sem</strong> to add a course, or use <strong>Move</strong> on a planned card.</span></p>
   <div class="rm-bank-list" id="rm-bank-list"></div>
 </aside>
 
@@ -216,6 +216,10 @@
 
 <!-- Floating Weekly Mini Timetable (shown on hover or pin) -->
 <aside class="rm-tt-panel" id="rm-tt-panel" aria-label="Semester weekly timetable" hidden></aside>
+
+<!-- Course Details Sheet (reuses /api/catalogue + /api/catalogue/descriptions) -->
+<div class="rm-detail-scrim" id="rm-detail-scrim" hidden></div>
+<aside class="rm-detail-sheet" id="rm-detail-sheet" role="dialog" aria-modal="true" aria-labelledby="rm-detail-title" hidden></aside>
 
 <div class="toast-stack" id="toast-stack"></div>
 

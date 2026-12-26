@@ -1064,6 +1064,7 @@ function renderTimeline() {
         </div>`;
     }).join('');
 
+    const openSems = (EVAL.semesters || []).filter(s => !s.is_completed);
     const planCards = (sem.planned || []).map(card => {
       const notes = (card.issues || []).map(iss =>
         `<div class="rm-card-note sev-${iss.severity}">${esc(iss.message)}</div>`
@@ -1072,12 +1073,19 @@ function renderTimeline() {
         ? `<div class="rm-excluded-note">Excluded from credit total</div>`
         : '';
       const ck = catKey(card.tag);
+      const moveOpts = openSems.length > 1
+        ? `<select class="rm-card-move" data-move="${esc(sem.key)}|${esc(card.id)}|${esc(card.tag)}" aria-label="Move ${esc(card.code)} to semester" title="Move to another semester">
+             <option value="">Move</option>
+             ${openSems.filter(s => s.key !== sem.key).map(s => `<option value="${esc(s.key)}">Sem ${s.num}</option>`).join('')}
+           </select>`
+        : '';
       return `
         <div class="rm-card st-${card.status}" data-cat="${ck}" draggable="true" data-cid="${esc(card.id)}" data-tag="${esc(card.tag)}" data-from="${esc(sem.key)}">
           <div class="rm-card-top">
-            <span class="rm-card-code">${esc(card.code)}</span>
+            <span class="rm-card-code">${esc(card.code)} <button type="button" class="rm-info-btn" data-info-code="${esc(card.id)}" data-info-sem="${esc(sem.rule_sem_key || '')}" title="View course details & grading stats" aria-label="Details for ${esc(card.code)}"><i class="ti ti-info-circle"></i></button></span>
             <span class="rm-card-actions">
               <span class="rm-cat-dot" style="background:${catColorVar(ck)}"></span>
+              ${moveOpts}
               ${renderPlannedTagSelectHTML(card.tag || 'ie', `${sem.key}|${card.id}`)}
               <button type="button" class="rm-card-del" data-del="${esc(sem.key)}|${esc(card.id)}" aria-label="Remove ${esc(card.code)}">&times;</button>
             </span>
@@ -1213,6 +1221,24 @@ function wireBoardEvents() {
       e.stopPropagation();
       GHOST_DISMISSED = true;
       stopGhostSuggestions(false);
+    });
+  });
+
+  root.querySelectorAll('[data-info-code]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openCourseDetails(btn.dataset.infoCode, btn.dataset.infoSem || '');
+    });
+  });
+
+  root.querySelectorAll('[data-move]').forEach(sel => {
+    sel.addEventListener('change', (e) => {
+      e.stopPropagation();
+      const toSem = sel.value;
+      if (!toSem) return;
+      const [fromSem, cid, tag] = sel.dataset.move.split('|');
+      sel.value = '';
+      moveCourse(fromSem, toSem, cid, tag);
     });
   });
 
@@ -1468,7 +1494,7 @@ function renderBankList() {
     const state = isDone ? ' · Done' : (placedSem ? ` · Sem ${placedSem}` : '');
     return `<div class="rm-bitem${isDone ? ' is-done' : ''}" draggable="true" data-cid="${esc(c.id)}" data-tag="${defaultTag}">
       <div class="rm-bitem-top">
-        <span class="rm-bitem-code">${esc(c.code)}</span>
+        <span class="rm-bitem-code">${esc(c.code)} <button type="button" class="rm-info-btn" data-info-code="${esc(c.id)}" data-info-sem="${terms.includes('Spring') ? '2026-spring' : (terms.includes('Autumn') ? '2026-autumn' : '')}" title="View course details & grading stats" aria-label="Details for ${esc(c.code)}"><i class="ti ti-info-circle"></i></button></span>
         <select class="rm-bitem-add" data-add-cid="${esc(c.id)}" data-add-tag="${defaultTag}" aria-label="Add ${esc(c.code)}">${semOpts}</select>
       </div>
       <div class="rm-bitem-name">${esc(c.name)}</div>
@@ -1481,6 +1507,12 @@ function renderBankList() {
       DRAG_PAYLOAD = { id: el.dataset.cid, tag: el.dataset.tag, fromSem: null };
       e.dataTransfer.setData('text/plain', JSON.stringify(DRAG_PAYLOAD));
       e.dataTransfer.effectAllowed = 'copyMove';
+    });
+  });
+  $('rm-bank-list').querySelectorAll('[data-info-code]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openCourseDetails(btn.dataset.infoCode, btn.dataset.infoSem || '');
     });
   });
   $('rm-bank-list').querySelectorAll('[data-add-cid]').forEach(sel => {
@@ -1618,12 +1650,12 @@ const RM_TOUR_STEPS = [
   {
     target: '#rm-minors-btn',
     title: 'Single or multiple minors',
-    text: 'Pick one or more minors outside your major discipline to track compulsory courses, baskets, and double-counting rules.',
+    text: 'Pick your specific minor(s) outside your major discipline (or click "Add as minor") so courses track separately under each minor with basket and double-counting rules.',
   },
   {
     target: '#rm-drawer-btn',
     title: 'Add courses your way',
-    text: 'Open the course picker to filter by Minor, your Dept, HASMED, All, or Favourites. Drag courses straight into any semester or use + Sem.',
+    text: 'Open the course picker to filter by Minor, your Dept, HASMED, All, or Favourites. Tap + Sem or Move on mobile, or drag courses straight into any semester on desktop.',
   },
   {
     target: '.rm-tt-btn',
@@ -1753,6 +1785,121 @@ function startRoadmapTour(markSeenOnClose, onDone) {
   }
   show(0);
 }
+
+/* ── Course Details Sheet (lazy-loads /api/catalogue + descriptions) ── */
+const _catCache = {};
+const _descCache = {};
+
+async function _loadCatSem(semKey) {
+  if (!_catCache[semKey]) {
+    const res = await fetch(`${API_BASE}/api/catalogue?sem=${encodeURIComponent(semKey)}`);
+    if (!res.ok) throw new Error(`Failed to load ${semKey}`);
+    const data = await res.json();
+    const map = {};
+    (data.courses || []).forEach(c => { map[norm(c.id || c.code)] = c; });
+    _catCache[semKey] = { label: data.label || semKey, map };
+  }
+  if (!_descCache[semKey]) {
+    const res = await fetch(`${API_BASE}/api/catalogue/descriptions?sem=${encodeURIComponent(semKey)}`);
+    _descCache[semKey] = res.ok ? ((await res.json()).descriptions || {}) : {};
+  }
+  return { cat: _catCache[semKey], descs: _descCache[semKey] };
+}
+
+function closeCourseDetails() {
+  const scrim = $('rm-detail-scrim');
+  const sheet = $('rm-detail-sheet');
+  if (scrim) scrim.hidden = true;
+  if (sheet) { sheet.hidden = true; sheet.innerHTML = ''; }
+}
+
+async function openCourseDetails(codeId, preferredSem) {
+  const cid = norm(codeId);
+  const scrim = $('rm-detail-scrim');
+  const sheet = $('rm-detail-sheet');
+  if (!scrim || !sheet) return;
+
+  scrim.hidden = false;
+  sheet.hidden = false;
+  sheet.innerHTML = `<div class="rm-detail-head"><div><div class="rm-detail-code">${esc(codeId)}</div><h3 class="rm-detail-title" id="rm-detail-title">Loading details…</h3></div><button type="button" class="rm-icon-btn" id="rm-detail-close" aria-label="Close details"><i class="ti ti-x"></i></button></div>`;
+  $('rm-detail-close').onclick = closeCourseDetails;
+  scrim.onclick = closeCourseDetails;
+
+  const trySems = [];
+  if (preferredSem) trySems.push(preferredSem);
+  ['2026-spring', '2026-autumn', '2025-spring', '2025-autumn'].forEach(s => {
+    if (!trySems.includes(s)) trySems.push(s);
+  });
+
+  let found = null, foundSem = '', desc = '';
+  for (const sk of trySems) {
+    try {
+      const { cat, descs } = await _loadCatSem(sk);
+      if (cat.map[cid]) {
+        found = cat.map[cid];
+        foundSem = sk;
+        desc = descs[cid] || '';
+        break;
+      }
+    } catch (e) { /* try next semester */ }
+  }
+
+  if (!found) {
+    sheet.innerHTML = `<div class="rm-detail-head"><div><div class="rm-detail-code">${esc(codeId)}</div><h3 class="rm-detail-title" id="rm-detail-title">Course details unavailable</h3></div><button type="button" class="rm-icon-btn" id="rm-detail-close" aria-label="Close details"><i class="ti ti-x"></i></button></div><p class="rm-detail-desc">No running-catalogue record was found for this course in 2025–27.</p>`;
+    $('rm-detail-close').onclick = closeCourseDetails;
+    return;
+  }
+
+  const pills = [
+    `${found.credits || 0} credits`,
+    found.type || '',
+    found.category || '',
+    found.hd ? 'High Demand' : '',
+    found.minor_m ? 'Minor (M-tag)' : (found.minor_basket ? 'Minor Basket' : ''),
+    found.aa_ab != null ? `AA+AB: ${found.aa_ab}%` : '',
+    found.size != null ? `Class size: ${found.size}` : '',
+  ].filter(Boolean);
+
+  const gradeOrder = ['AA', 'AB', 'BB', 'BC', 'CC', 'CD', 'DD', 'FF', 'FR', 'AP', 'AU', 'II', 'PP', 'NP'];
+  const termsHtml = (found.terms || []).slice().reverse().map(t => {
+    const gMap = t.grades || {};
+    const chips = gradeOrder.filter(g => gMap[g]).map(g => `<span class="rm-grade-chip">${g}: ${gMap[g]}</span>`).join('');
+    return `<div class="rm-grade-term">
+      <div class="rm-grade-top"><strong>${esc(t.label || t.term || 'Past offering')}</strong><span>AA+AB: <strong>${t.aa_ab != null ? t.aa_ab + '%' : '—'}</strong> · ${t.total || 0} students</span></div>
+      ${chips ? `<div class="rm-grade-bars">${chips}</div>` : ''}
+    </div>`;
+  }).join('') || `<p class="rm-detail-desc" style="color:var(--ts)">No historical grade data available.</p>`;
+
+  const divsHtml = (found.divisions || []).map(d => {
+    const lbl = d.label || d.div || (d.is_minor ? 'Minor' : 'Main');
+    const slotTxt = d.slot ? `Slot ${d.slot}${d.time ? ' (' + d.time + ')' : ''}` : 'No fixed slot';
+    const instrTxt = (Array.isArray(d.instructors) ? d.instructors.join(', ') : (d.instructor || '')).trim();
+    const restTxt = d.restriction || '';
+    return `<div class="rm-div-row"><strong>${esc(lbl)}</strong> · ${esc(slotTxt)}${instrTxt ? `<br><span style="color:var(--ts)">Instructor: ${esc(instrTxt)}</span>` : ''}${restTxt && restTxt !== 'No restrictions' ? `<br><span style="color:var(--ts)">${esc(restTxt)}</span>` : ''}</div>`;
+  }).join('') || `<p class="rm-detail-desc" style="color:var(--ts)">No division schedule listed.</p>`;
+
+  sheet.innerHTML = `
+    <div class="rm-detail-head">
+      <div>
+        <div class="rm-detail-code">${esc(found.code)} · ${esc(_catCache[foundSem].label)}</div>
+        <h3 class="rm-detail-title" id="rm-detail-title">${esc(found.name)}</h3>
+      </div>
+      <button type="button" class="rm-icon-btn" id="rm-detail-close" aria-label="Close details"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="rm-detail-pills">${pills.map(p => `<span class="rm-detail-pill">${esc(p)}</span>`).join('')}</div>
+    ${desc ? `<div class="rm-detail-sec"><h4>Description</h4><p class="rm-detail-desc">${esc(desc)}</p></div>` : ''}
+    <div class="rm-detail-sec"><h4>Grading History</h4>${termsHtml}</div>
+    <div class="rm-detail-sec"><h4>Slots &amp; Instructors</h4>${divsHtml}</div>
+    <a class="rm-detail-meta-link" href="/courses.html?sem=${encodeURIComponent(foundSem)}" target="_blank" rel="noopener">Open in Browse Courses &rarr;</a>
+  `;
+  $('rm-detail-close').onclick = closeCourseDetails;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('rm-detail-sheet') && !$('rm-detail-sheet').hidden) {
+    closeCourseDetails();
+  }
+});
 
 init();
 

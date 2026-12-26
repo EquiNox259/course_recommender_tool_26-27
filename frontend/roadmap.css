@@ -65,7 +65,166 @@
   display: flex;
   flex-direction: column;
 }
+/* ── Course Details Sheet ──────────────────────────────────── */
+.rm-info-btn {
+  background: none;
+  border: none;
+  padding: 1px 3px;
+  color: var(--ts);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 4px;
+  opacity: 0.72;
+}
+.rm-info-btn:hover { opacity: 1; color: var(--rm-accent); background: var(--rm-surface-hover); }
+.rm-detail-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(2px);
+}
+.rm-detail-sheet {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1110;
+  width: min(540px, calc(100vw - 24px));
+  max-height: min(84vh, 720px);
+  overflow-y: auto;
+  background: var(--rm-card-bg);
+  color: var(--tp);
+  border: 1px solid var(--rm-hair);
+  border-radius: 14px;
+  padding: 18px 20px 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+.rm-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.rm-detail-code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rm-accent);
+}
+.rm-detail-title {
+  margin: 2px 0 0;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--tp);
+}
+.rm-detail-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 14px;
+}
+.rm-detail-pill {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--rm-surface-muted);
+  border: 1px solid var(--rm-hair);
+  color: var(--tp);
+}
+.rm-detail-sec {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rm-hair-soft);
+}
+.rm-detail-sec h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ts);
+}
+.rm-detail-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--tp);
+}
+.rm-grade-term {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--rm-surface-muted);
+  border: 1px solid var(--rm-hair-soft);
+}
+.rm-grade-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+.rm-grade-bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ts);
+}
+.rm-grade-chip {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--rm-card-bg);
+  border: 1px solid var(--rm-hair-soft);
+  color: var(--tp);
+}
+.rm-div-row {
+  font-size: 12.5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--rm-surface-muted);
+  margin-bottom: 6px;
+  line-height: 1.45;
+}
+.rm-detail-meta-link {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--rm-accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+.rm-detail-meta-link:hover { text-decoration: underline; }
 .rm-mono { font-family: 'IBM Plex Mono', monospace; }
+.rm-hint-mobile { display: none; }
+.rm-card-move {
+  font-size: 10.5px;
+  font-family: inherit;
+  padding: 2px 4px;
+  border-radius: 5px;
+  border: 1px solid var(--rm-hair);
+  background: transparent;
+  color: var(--ts);
+  cursor: pointer;
+  max-width: 64px;
+}
+.rm-card-move:hover, .rm-card-move:focus {
+  border-color: var(--rm-accent);
+  color: var(--tp);
+  outline: none;
+}
+@media (hover: none), (pointer: coarse), (max-width: 760px) {
+  .rm-hint-desktop { display: none; }
+  .rm-hint-mobile { display: inline; }
+  .rm-card-move {
+    padding: 3px 6px;
+    font-size: 11px;
+    max-width: 72px;
+    border-color: var(--rm-accent);
+    color: var(--tp);
+  }
+}
 
 /* ── Center states & Netflix-style Skeleton Shimmer ──────────────── */
 .rm-center-state {
