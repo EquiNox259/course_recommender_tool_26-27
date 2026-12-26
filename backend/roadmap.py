@@ -1402,8 +1402,17 @@ def evaluate_roadmap(
             tag = user_tag
             if tag in role_to_branch:
                 assigned_minor_branch = role_to_branch[tag]
-            elif tag == "minor" and len(potential_minor_branches) == 1:
-                assigned_minor_branch = potential_minor_branches[0]
+            elif tag == "minor":
+                matching_selected = [b for b in potential_minor_branches if b in branch_to_role]
+                if len(matching_selected) == 1:
+                    assigned_minor_branch = matching_selected[0]
+                    tag = branch_to_role[assigned_minor_branch]
+                elif len(selected_minors) == 1 and len(potential_minor_branches) <= 1:
+                    assigned_minor_branch = selected_minors[0]
+                    tag = branch_to_role[assigned_minor_branch]
+                elif len(potential_minor_branches) == 1:
+                    assigned_minor_branch = potential_minor_branches[0]
+                    tag = branch_to_role.get(assigned_minor_branch, "minor")
             elif tag == "alc" and potential_minor_branches:
                 is_potential_minor = True
         elif legacy_assign in role_to_branch:
@@ -1494,6 +1503,12 @@ def evaluate_roadmap(
                     tag = raw_tag
                 if tag in MINOR_ROLE_TAGS and tag not in role_to_branch:
                     tag = _infer_default_tag(cid, department, False, selected_minors, ci, minors_catalog)
+                elif tag == "minor" and selected_minors:
+                    matching_roles = [role for role, br in role_to_branch.items() if cid in minors_catalog.get(br, {})]
+                    if matching_roles:
+                        tag = matching_roles[0]
+                    elif len(selected_minors) == 1:
+                        tag = "minor1"
 
                 off = (ci or {}).get("offerings", {}).get(sem_type)
                 prefer_minor = tag in MINOR_ROLE_TAGS or tag == "minor"

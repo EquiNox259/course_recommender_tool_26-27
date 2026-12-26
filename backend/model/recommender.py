@@ -202,7 +202,7 @@ df_courses = pd.read_csv(COURSE_META_PATH)
 
 df_courses.columns = (
     df_courses.columns
-    .str.replace(r'^\ufeff', '', regex=True)
+    .str.lstrip('\ufeff')
     .str.strip()
 )
 column_mapping = {
@@ -1941,7 +1941,7 @@ def _load_rec_state(sem_key):
     meta_path = os.path.join(MODEL_DATA_DIR, sc['faiss_meta'])
     s_index = faiss.read_index(faiss_path)
     s_df = pd.read_csv(meta_path)
-    s_df.columns = s_df.columns.str.replace(r'^\ufeff', '', regex=True).str.strip()
+    s_df.columns = s_df.columns.str.lstrip('\ufeff').str.strip()
     s_df.rename(columns=column_mapping, inplace=True)
     s_df["Department"] = s_df["Course Code"].apply(extract_department)
     s_df["Course Code"] = s_df["Course Code"].astype(str).str.strip().str.upper()

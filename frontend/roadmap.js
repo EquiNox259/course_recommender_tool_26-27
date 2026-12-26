@@ -330,25 +330,34 @@ async function init() {
     renderAll();
     setTimeout(() => $('rm-app').classList.remove('is-entering'), 650);
 
-    const tourKey = 'rm_tour_seen_v1_' + session.sid;
-    const maybeIntroGhosts = () => {
-      if (EVAL && (EVAL.suggestions || []).length && !localStorage.getItem('rm_intro_ghost_seen')) {
-        localStorage.setItem('rm_intro_ghost_seen', '1');
-        setTimeout(() => startGhostSuggestions(true), 500);
-      } else {
-        resetIdleTimer();
-      }
-    };
-
-    if (EVAL && STATE.department && !localStorage.getItem(tourKey)) {
-      setTimeout(() => startRoadmapTour(true, maybeIntroGhosts), 450);
-    } else {
-      maybeIntroGhosts();
-    }
+    maybeStartTourOrGhosts();
   } catch (e) {
     $('rm-loading').hidden = true;
     if (e.auth) $('rm-signin').hidden = false;
     else toast(e.message || 'Could not load roadmap planner.');
+  }
+}
+
+let _tourAutoStarted = false;
+
+function maybeIntroGhosts() {
+  if (EVAL && (EVAL.suggestions || []).length && !localStorage.getItem('rm_intro_ghost_seen')) {
+    localStorage.setItem('rm_intro_ghost_seen', '1');
+    setTimeout(() => startGhostSuggestions(true), 500);
+  } else {
+    resetIdleTimer();
+  }
+}
+
+function maybeStartTourOrGhosts() {
+  if (!EVAL || !STATE.department || !session || !session.sid) return;
+  const tourKey = 'rm_tour_seen_v1_' + session.sid;
+  if (!_tourAutoStarted && !localStorage.getItem(tourKey)) {
+    _tourAutoStarted = true;
+    closePopovers();
+    setTimeout(() => startRoadmapTour(true, maybeIntroGhosts), 450);
+  } else if (!_rmTour) {
+    maybeIntroGhosts();
   }
 }
 
@@ -587,6 +596,7 @@ async function evaluateAndSave(triggerSave) {
     if (seq !== evalSeq) return;
     EVAL = res;
     renderAll();
+    maybeStartTourOrGhosts();
     if (triggerSave) scheduleAutoSave();
   } catch (e) {
     if (seq !== evalSeq) return;
