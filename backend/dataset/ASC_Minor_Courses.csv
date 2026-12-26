@@ -1,0 +1,597 @@
+Degree,Branch,Specialization,Type,Course Code,Remarks
+B.Tech.,Aerospace Engineering,N/A,Minor,AE 153,AE 153 is compulsory
+B.Tech.,Aerospace Engineering,N/A,Minor,AE 223,AE 153 is compulsory
+B.Tech.,Aerospace Engineering,N/A,Minor,AE 227,AE 153 is compulsory
+B.Tech.,Aerospace Engineering,N/A,Minor,AE 308,AE 153 is compulsory
+B.Tech.,Aerospace Engineering,N/A,Minor,AE 339,AE 153 is compulsory
+B.Tech.,Aerospace Engineering,N/A,Minor,AE 341,AE 153 is compulsory
+B.Tech.,Aerospace Engineering,N/A,Minor,AE 344,AE 153 is compulsory
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 400,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 405,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 411,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 427,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 603,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 610,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 612,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 616,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 618,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 655,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 625,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 600,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 633,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 638,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 681,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 670,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 663,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 521,
+B.Tech.,Biosciences and Bioengineering,N/A,Minor,BB 553,
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 501,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 621,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 622,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 614,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 613,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 609,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 605,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 601,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 663,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 643,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 683,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 708,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 716,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 804,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SC 646,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SC 631,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SC 629,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SC 652,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SC 607,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 709,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 794,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 791,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 781,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 775,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 772,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 763,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 768,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 767,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 769,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 753,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 754,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 748,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 747,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 736,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 728,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 726,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 405,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 663,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 632,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 631,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 635,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 626,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS6001,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS6106,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS6103,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 779,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 782,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 736,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 734,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 635,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 659,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 601,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 610,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 679,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 678,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 325,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE6106,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 424,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 422,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 416,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 402,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 536,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 509,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 528,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 514,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SI 515,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CL 712,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CL 603,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CL 650,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CL 672,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CL 688,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,GNR650,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,GNR602,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,GNR638,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,ME 794,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,ME 781,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,ME 604,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,PS 643,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DH 302,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DH 602,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,BB 621,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DS 605,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DS 606,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DS 603,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DS 604,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DS 607,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DS 608,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DS 601,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,DS 602,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS 601,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,CS6007,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 636,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 710,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,EE 761,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,GNR652,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,IE 620,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,PS 632,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,PS 661,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SC 625,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SC 653,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SC 654,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Elective,SOM723,CS students must complete 4 to 5 elective courses from this group.
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 1,DS 203,"DS 203 is a hard requirement for all non-CS students ( Minor Soft Core 1 courses other than DS 203 cannot be taken). CS students with CS 251, 335, or 699 are exempted from DS 203. CS students must complete one additional course from the CMInDS Electives group"
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 1,CS 335,"DS 203 is a hard requirement for all non-CS students ( Minor Soft Core 1 courses other than DS 203 cannot be taken). CS students with CS 251, 335, or 699 are exempted from DS 203. CS students must complete one additional course from the CMInDS Electives group"
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 1,CS 699,"DS 203 is a hard requirement for all non-CS students ( Minor Soft Core 1 courses other than DS 203 cannot be taken). CS students with CS 251, 335, or 699 are exempted from DS 203. CS students must complete one additional course from the CMInDS Electives group"
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 1,CS 251,"DS 203 is a hard requirement for all non-CS students ( Minor Soft Core 1 courses other than DS 203 cannot be taken). CS students with CS 251, 335, or 699 are exempted from DS 203. CS students must complete one additional course from the CMInDS Electives group"
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 2,DS 303,"DS 303 must be preferred. Only if unable to register for DS 303, one of the other five courses in Soft Core 2 may be taken. If CS 419 is taken towards CS Minor, it cannot be counted towards DS Minor."
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 2,CS 725,"DS 303 must be preferred. Only if unable to register for DS 303, one of the other five courses in Soft Core 2 may be taken. If CS 419 is taken towards CS Minor, it cannot be counted towards DS Minor."
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 2,CS 419,"DS 303 must be preferred. Only if unable to register for DS 303, one of the other five courses in Soft Core 2 may be taken. If CS 419 is taken towards CS Minor, it cannot be counted towards DS Minor."
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 2,CS 337,"DS 303 must be preferred. Only if unable to register for DS 303, one of the other five courses in Soft Core 2 may be taken. If CS 419 is taken towards CS Minor, it cannot be counted towards DS Minor."
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 2,EE 769,"DS 303 must be preferred. Only if unable to register for DS 303, one of the other five courses in Soft Core 2 may be taken. If CS 419 is taken towards CS Minor, it cannot be counted towards DS Minor."
+B.Tech.,Centre for Machine Intelligence and Data Science,N/A,Minor Soft Core 2,IE 506,"DS 303 must be preferred. Only if unable to register for DS 303, one of the other five courses in Soft Core 2 may be taken. If CS 419 is taken towards CS Minor, it cannot be counted towards DS Minor."
+B.Tech.,Centre for Systems and Control,N/A,Minor Core,SC 602,Any 2 Minor Core courses can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Minor Core,SC 607,Any 2 Minor Core courses can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Minor Core,SC 625,Any 2 Minor Core courses can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Minor Core,SC 639,Any 2 Minor Core courses can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Minor Core,SC 645,Any 2 Minor Core courses can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Minor Core,SC 655,Any 2 Minor Core courses can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 593,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 650,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 651,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 654,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 658,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 662,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 664,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 691,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 594,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 617,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 627,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 641,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 646,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 899,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 601,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 605,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 620,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 623,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 628,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 630,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 631,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 634,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 635,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 636,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 637,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 649,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 652,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 653,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 657,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 659,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 660,Any 3 Electives can be chosen
+B.Tech.,Centre for Systems and Control,N/A,Elective,SC 661,Any 3 Electives can be chosen
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR401,"Minor : Minor Core Basket. Choose any 2 courses from this basket (5 courses of 6 credits, 30 credits in total). Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR402,"Minor : Minor Core Basket. Choose any 2 courses from this basket (5 courses of 6 credits, 30 credits in total). Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR412,"Minor : Minor Elective Basket. The department is offering only the 4 Minor Core Basket courses (GNR 401, 402, 406, 408) under the Minor this year, as the other new courses are awaiting approval from the Academic Office. Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR410,"Minor : Minor Elective Basket. The department is offering only the 4 Minor Core Basket courses (GNR 401, 402, 406, 408) under the Minor this year, as the other new courses are awaiting approval from the Academic Office. Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR408,"Minor : Minor Core Basket. Choose any 2 courses from this basket (5 courses of 6 credits, 30 credits in total). Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR406,"Minor : Minor Core Basket. Choose any 2 courses from this basket (5 courses of 6 credits, 30 credits in total). Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR407,"Minor : Minor Elective Basket. The department is offering only the 4 Minor Core Basket courses (GNR 401, 402, 406, 408) under the Minor this year, as the other new courses are awaiting approval from the Academic Office. Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR409,"Minor : Minor Elective Basket. The department is offering only the 4 Minor Core Basket courses (GNR 401, 402, 406, 408) under the Minor this year, as the other new courses are awaiting approval from the Academic Office. Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Centre of Studies in Resources Engineering,N/A,Minor,GNR411,"Minor : Minor Elective Basket. The department is offering only the 4 Minor Core Basket courses (GNR 401, 402, 406, 408) under the Minor this year, as the other new courses are awaiting approval from the Academic Office. Completion OF GNR 401 and/or 402 is prerequisite to take other GNR courses except for GNR410 & GNR412"
+B.Tech.,Computer Science and Engineering,N/A,Minor,DS 303,If a student has done DS303 M then CS419 M will be disallowed
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 419,If a student has done DS303 M then CS419 M will be disallowed
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 416,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 409,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 408,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 347,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 310,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 317,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 224,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 228,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 213,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 218,
+B.Tech.,Computer Science and Engineering,N/A,Minor,CS 207,
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 485,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 490,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 492,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 6007,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 602,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 405,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 635,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 663,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 721,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 725,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 735,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 740,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 744,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 747,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 767,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 769,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 771,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 782,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 787,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 791,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 6002,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 6102,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 6103,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 681,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 728,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 736,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 738,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 748,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 752,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 758,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 762,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 774,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 784,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 785,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Computer Science and Engineering,N/A,Elective,CS 794,"Only 1 Elective is allowed for minor tag, Must be 4XX and above course, this includes the R&D and BTP (CS485, CS490)"
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 601,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 602,"Google-Form based Instructor Approval, after ASC Pre-registration. Min 24 Credits and Max 30 Credits from ENT Courses."
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 603,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 605,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 606,"Google-Form based Instructor Approval, after ASC Pre-registration. Min 24 Credits and Max 30 Credits from ENT Courses."
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 607,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 608,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 609,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 611,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 612,"Google-Form based Instructor Approval, after ASC Pre-registration. Min 24 Credits and Max 30 Credits from ENT Courses."
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 613,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 614,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 615,"Google-Form based Instructor Approval, after ASC Pre-registration. Min 24 Credits and Max 30 Credits from ENT Courses."
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 617,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 618,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 620,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 622,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 623,"Google-Form based Instructor Approval, after ASC Pre-registration. Min 24 Credits and Max 30 Credits from ENT Courses."
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 624,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 625,"Google-Form based Instructor Approval, after ASC Pre-registration. Min 24 Credits and Max 30 Credits from ENT Courses."
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 606,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 701,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Elective,ENT 702,Min 24 Credits and Max 30 Credits from ENT Courses
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,HS 454,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,HS 448,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,ME 676,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,HS 490,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,HS 207,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,IE 501,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,MG 614,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,MG 402,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,MG 406,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,MG 401,Max 6 credits from the ENT Minor Basket
+B.Tech.,Desai Sethi School of Entrepreneurship,N/A,Minor Basket,MM 417,Max 6 credits from the ENT Minor Basket
+B.Tech.,Electrical Engineering,N/A,Minor,EE 309,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 321,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 325,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 341,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 114,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 238,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 207,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 204,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 229,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 221,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 224,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Electrical Engineering,N/A,Minor,EE 302,"Minor : Minor Course Basket. Complete at least 30 credits (typically 5 courses) from this basket, all with the M (Minor) tag."
+B.Tech.,Mathematics,N/A,Minor,MA 403,"Minor : Minor Course Basket. 4 courses (at least 30 credits; courses are 8 credits each) are required, all registered with the M tag during pre-registration. Courses cannot be retagged into the M tag. Only 20 students are admitted to the courses."
+B.Tech.,Mathematics,N/A,Minor,MA 406,"Minor : Minor Course Basket. 4 courses (at least 30 credits; courses are 8 credits each) are required, all registered with the M tag during pre-registration. Courses cannot be retagged into the M tag. Only 20 students are admitted to the courses."
+B.Tech.,Mathematics,N/A,Minor,MA 412,"Minor : Minor Course Basket. 4 courses (at least 30 credits; courses are 8 credits each) are required, all registered with the M tag during pre-registration. Courses cannot be retagged into the M tag. Only 20 students are admitted to the courses."
+B.Tech.,Mathematics,N/A,Minor,MA 419,"Minor : Minor Course Basket. 4 courses (at least 30 credits; courses are 8 credits each) are required, all registered with the M tag during pre-registration. Courses cannot be retagged into the M tag. Only 20 students are admitted to the courses."
+B.Tech.,Mathematics,N/A,Minor,MA5106,"Minor : Minor Course Basket. 4 courses (at least 30 credits; courses are 8 credits each) are required, all registered with the M tag during pre-registration. Courses cannot be retagged into the M tag. Only 20 students are admitted to the courses."
+B.Tech.,Mechanical Engineering,N/A,Minor,ME 338,
+B.Tech.,Mechanical Engineering,N/A,Minor,ME 219,
+B.Tech.,Mechanical Engineering,N/A,Minor,ME 223,
+B.Tech.,Mechanical Engineering,N/A,Minor,ME 209,
+B.Tech.,Mechanical Engineering,N/A,Minor,ME 230,
+B.Tech.,Mechanical Engineering,N/A,Minor,ME 444,
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Minor Core,MM 201,Compulsory
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 1,MM 222,Any two Elective 1 courses are compulsory.
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 1,MM 218,Any two Elective 1 courses are compulsory.
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 1,MM 324,Any two Elective 1 courses are compulsory.
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 1,MM 329,Any two Elective 1 courses are compulsory.
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 1,MM 331,Any two Elective 1 courses are compulsory.
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 1,MM 333,Any two Elective 1 courses are compulsory.
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 408,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 409,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 474,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 477,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 6002,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 626,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 717,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 735,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 801,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 684,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 755,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 729,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 734,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 656,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 685,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 718,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 668,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 642,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 749,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 719,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 722,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 641,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 409,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 654,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 638,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 652,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 746,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 754,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 618,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 650,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 474,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 732,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 733,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 691,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 730,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 756,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 695,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 712,Any two courses MM 3xx level onwards
+B.Tech.,Metallurgical Engineering and Materials Science,N/A,Elective 2,MM 713,Any two courses MM 3xx level onwards
+B.Tech.,Physics,N/A,Minor,PH 253,Compulsory
+B.Tech.,Physics,N/A,Minor,PH 252,Compulsory
+B.Tech.,Physics,N/A,Minor,PH 251,Compulsory
+B.Tech.,Physics,N/A,Elective,PH 353,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 352,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 500,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 505,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 517,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 562,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 561,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 564,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 563,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 566,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 565,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 567,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 569,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 572,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 575,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 574,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 576,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 578,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 580,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 530,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 534,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 540,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 544,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 546,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 549,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 550,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 556,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 819,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 813,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 815,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 818,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 821,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 601,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 544,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 557,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 817,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 515,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 523,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 543,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 571,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 554,Any 2 electives can be taken
+B.Tech.,Physics,N/A,Elective,PH 582,Any 2 electives can be taken
+B.Tech.,Shailesh J. Mehta School of Management,N/A,Minor,MG 406,Any 2 electives can be taken
+B.Tech.,Shailesh J. Mehta School of Management,N/A,Minor,MG 403,Any 2 electives can be taken
+B.Tech.,Shailesh J. Mehta School of Management,N/A,Minor,MG 405,Any 2 electives can be taken
+B.Tech.,Shailesh J. Mehta School of Management,N/A,Minor,MG 401,Any 2 electives can be taken
+B.Tech.,Shailesh J. Mehta School of Management,N/A,Minor,MG 402,Any 2 electives can be taken
+B.Tech.,Shailesh J. Mehta School of Management,N/A,Minor,MG 407,Any 2 electives can be taken
+B.Tech.,Shailesh J. Mehta School of Management,N/A,Minor,SOM 401,Any 2 electives can be taken
+B.Tech.,Shailesh J. Mehta School of Management,N/A,Minor,SOM 405,Any 2 electives can be taken. Includes a Wednesday tutorial between 2:00 PM and 5:00 PM (exact timing to be announced by the instructor).
+B.Tech.,Statistics,N/A,Minor,SI 404,Any 2 electives can be taken
+B.Tech.,Statistics,N/A,Minor,SI 422,Any 2 electives can be taken
+B.Tech.,Statistics,N/A,Minor,SI 424,Any 2 electives can be taken
+B.Tech.,Statistics,N/A,Minor,SI 427,Any 2 electives can be taken
+B.Tech.,Statistics,N/A,Minor,SI 527,Any 2 electives can be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 507,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 521,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 518,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 552,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 560,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 547,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 540,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 578,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 588,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 584,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 401,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 405,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 406,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 404,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 438,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 442,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 408,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 425,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 311,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 309,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 302,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 301,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 306,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 304,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 2,CH 305,2 Courses from Minor Basket 2 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 1,CH 202,3 Courses from Minor Basket 1 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 1,CH 216,3 Courses from Minor Basket 1 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 1,CH 209,3 Courses from Minor Basket 1 have to be taken
+B.S.,Chemistry,N/A,Minor Basket 1,CH 225,3 Courses from Minor Basket 1 have to be taken
+B.S.,Chemistry,N/A,Minor Core,CH 111,"CH 111 is the compulsory foundation course for the Minor. If it was already completed as a core course, it cannot be counted toward the Minor credits."
+B.S.,Economics,N/A,Minor,DH 304,
+B.S.,Economics,N/A,Minor,EC 700,
+B.S.,Economics,N/A,Minor,EC4106,
+B.S.,Economics,N/A,Minor,EC 610,
+B.S.,Economics,N/A,Minor,EC 606,
+B.S.,Economics,N/A,Minor,EC 310,
+B.S.,Economics,N/A,Minor,EC 457,
+B.S.,Economics,N/A,Minor,EC 452,
+B.S.,Economics,N/A,Minor,EC 440,
+B.S.,Economics,N/A,Minor,EC 439,
+B.S.,Economics,N/A,Minor,EC 487,
+B.S.,Economics,N/A,Minor,EC 426,
+B.S.,Economics,N/A,Minor,EC 417,
+B.S.,Economics,N/A,Minor,EC 416,
+B.S.,Economics,N/A,Minor,EC 411,
+B.Tech.,Robotics,N/A,Elective,AE 305,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,AE 667,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,EE 309,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project. Either EE 309 or ME 311 can be taken, but not both"
+B.Tech.,Robotics,N/A,Elective,ME 311,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project. Either EE 309 or ME 311 can be taken, but not both"
+B.Tech.,Robotics,N/A,Elective,ME 402,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,ME 604,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,ME 6102,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,ME 6114,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,ME 748,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,SC 634,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,SC 635,"Elective : Design and Analysis of Mechatronic Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,AE 308,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project. Only 1 out of AE 308, EE 302 and ME 779 can be taken"
+B.Tech.,Robotics,N/A,Elective,AE 410,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,AE 666,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,AE 690,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,AE 700,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,AE 712,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,CS 747,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,EE 302,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project. Only 1 out of AE 308, EE 302 and ME 779 can be taken"
+B.Tech.,Robotics,N/A,Elective,EE 622,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,ME 639,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,ME 779,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project. Only 1 out of AE 308, EE 302 and ME 779 can be taken"
+B.Tech.,Robotics,N/A,Elective,SC 618,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,SC 624,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,SC 627,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,SC 633,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,SC 649,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,SC 651,"Elective : Guidance, Navigation and Controls. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,CS 663,"Elective : Sensors, Actuators and Embedded Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,CS 684,"Elective : Sensors, Actuators and Embedded Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project. Either CS 684 or EE 712 can be taken, but not both"
+B.Tech.,Robotics,N/A,Elective,CS 763,"Elective : Sensors, Actuators and Embedded Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,EE 610,"Elective : Sensors, Actuators and Embedded Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,EE 617,"Elective : Sensors, Actuators and Embedded Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,EE 657,"Elective : Sensors, Actuators and Embedded Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,EE 6104,"Elective : Sensors, Actuators and Embedded Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project."
+B.Tech.,Robotics,N/A,Elective,EE 712,"Elective : Sensors, Actuators and Embedded Systems. Min 1, max 3 courses from this basket. The Minor needs 30 credits across the three baskets: 5 theory courses, or 4 theory courses plus a 6-credit robotics mini-project. Either CS 684 or EE 712 can be taken, but not both"
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 1,IE 501,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 1,IE 503,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 1,IE 621,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 1,IE 630,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 1,IE 401,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 604,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 607,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 616,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 619,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 620,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 642,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 643,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 663,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 705,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 708,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 711,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 718,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 724,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Industrial Engineering and Operations Research,N/A,Elective Basket 2,IE 802,The IEOR minor has been discontinued and is no longer offered.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Core,CP 601,Both core courses are compulsory (6 credits each). There are no prerequisites for the core courses.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Core,CP 602,Both core courses are compulsory (6 credits each). There are no prerequisites for the core courses.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Basket,CP 604,This course is 6 credits. Choose any 18 credits from this basket. Both core courses (CP 601 and CP 602) must be completed before enrolling in this course.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Basket,CP 606,This course is 6 credits. Choose any 18 credits from this basket. Both core courses (CP 601 and CP 602) must be completed before enrolling in this course.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Basket,MG 403,This course is 6 credits. Choose any 18 credits from this basket. Both core courses (CP 601 and CP 602) must be completed before enrolling in this course.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Basket,SOM 651,This course is 3 credits. Choose any 18 credits from this basket. Both core courses (CP 601 and CP 602) must be completed before enrolling in this course.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Basket,SOM 653,This course is 3 credits. Choose any 18 credits from this basket. Both core courses (CP 601 and CP 602) must be completed before enrolling in this course.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Basket,SOM 655,This course is 3 credits. Choose any 18 credits from this basket. Both core courses (CP 601 and CP 602) must be completed before enrolling in this course.
+B.Tech.,Motilal Oswal Centre for Capital Markets,N/A,Minor Basket,SOM 698,This course is 3 credits. Choose any 18 credits from this basket. Both core courses (CP 601 and CP 602) must be completed before enrolling in this course.
+B.Tech.,Energy Science and Engineering,N/A,Minor Core,EN 410,Both core courses (EN 410 M and EN 323 M) are compulsory.
+B.Tech.,Energy Science and Engineering,N/A,Minor Core,EN 323,Both core courses (EN 410 M and EN 323 M) are compulsory.
+B.Tech.,Energy Science and Engineering,N/A,Minor Basket,EN 606,Any 3 electives can be chosen from this basket and the department electives.
+B.Tech.,Energy Science and Engineering,N/A,Minor Basket,EN 401,Any 3 electives can be chosen from this basket and the department electives.
+B.Tech.,Energy Science and Engineering,N/A,Minor Basket,EN 402,Any 3 electives can be chosen from this basket and the department electives.
+B.Tech.,Energy Science and Engineering,N/A,Minor Basket,EN 403,Any 3 electives can be chosen from this basket and the department electives.
+B.Tech.,Energy Science and Engineering,N/A,Minor Basket,EN 301,Any 3 electives can be chosen from this basket and the department electives.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 603,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 604,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 615,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 616,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 617,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 619,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 630,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 632,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 624,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 639,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 645,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 646,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 663,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 665,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 657,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 658,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Energy Science and Engineering,N/A,Elective,EN 703,Any 3 electives can be chosen. Electives must be at Level 600 or above.
+B.Tech.,Nuclear Engineering,N/A,Minor Core,ME 695,All 3 core courses (18 credits) are compulsory.
+B.Tech.,Nuclear Engineering,N/A,Minor Core,ME 6120,All 3 core courses (18 credits) are compulsory.
+B.Tech.,Nuclear Engineering,N/A,Minor Core,EN 613,All 3 core courses (18 credits) are compulsory. EN 613 and ME 729 are listed together as one core course (Nuclear Reactor Theory / Nuclear Reactor Analysis).
+B.Tech.,Nuclear Engineering,N/A,Minor Core,ME 729,All 3 core courses (18 credits) are compulsory. EN 613 and ME 729 are listed together as one core course (Nuclear Reactor Theory / Nuclear Reactor Analysis).
+B.Tech.,Nuclear Engineering,N/A,Elective,AE 647,"Autumn elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,ME 704,"Autumn elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,ME 6113,"Autumn elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,ME 662,"Autumn elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,EN 618,"Autumn elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,EN 606,"Autumn elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,ME 699,"Spring elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,ME 738,"Spring elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,ME 666,"Spring elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Nuclear Engineering,N/A,Elective,EN 642,"Spring elective basket. 2 electives are required, chosen from the Autumn or Spring basket of the semester in which they are offered."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Core,DH 302,"DH 302 is compulsory. The remaining 24 credits (4 courses) come from Groups 1-4, with at most 2 courses from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 603,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 607,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 619,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 624,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 626,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 627,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group. This course is 3 credits."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 633,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group. This course is 3 credits."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 640,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group. This course is 3 credits."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 645,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group. This course is 3 credits."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 656,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,BB 663,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group. This course is 3 credits."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,CL 662,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,DH 301,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,DH 803,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,DH 804,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group. This course is 3 credits."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,DH 805,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group. This course is 3 credits."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,ME 724,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,ME 780,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 1,TD 617,"Group 1 (Healthcare Standards, Clinical Applications & Healthcare Foundation). At most 2 courses can be counted from any single group."
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,CS 419,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,CS 631,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,CS 663,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,CS 725,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,CS 726,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,CS 736,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,CS 754,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,CS 769,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,DH 306,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,DH 308,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,DH 602,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,DH 607,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,DH 801,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,DS 303,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,EE 610,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,EE 769,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,GNR 652,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,IE 501,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,IE 615,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,IE 643,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,ME 781,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,SI 541,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 2,SI 422,Group 2 (Healthcare Informatics & Analytics). At most 2 courses can be counted from any single group. This course is 8 credits.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,DH 304,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,DH 802,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,DH 899,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group. This course is non-credit.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,HS 633,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,HS 638,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,HS 426,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,IE 709,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,PS 619,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 3,SOM 633,Group 3 (Health Systems & Policy & Ethics). At most 2 courses can be counted from any single group. This course is 3 credits.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 4,DH 307,Group 4 (R&D Project). A 6-credit R&D project can be taken in place of one full-semester 6-credit course. At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 4,DH 604,Group 4 (R&D Project). A 6-credit R&D project can be taken in place of one full-semester 6-credit course. At most 2 courses can be counted from any single group.
+B.Tech.,Koita Centre for Digital Health,N/A,Minor Basket 4,DH 605,Group 4 (R&D Project). A 6-credit R&D project can be taken in place of one full-semester 6-credit course. At most 2 courses can be counted from any single group. This course is primarily intended for postgraduate students.
