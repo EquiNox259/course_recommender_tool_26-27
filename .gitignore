@@ -37,6 +37,7 @@ gsheets_service_account.json
 backend/dataset/violations_local.json
 backend/dataset/usage_local.json
 backend/dataset/onboarding_local.json
+backend/dataset/roadmaps_local.json
 
 # Local virtual environments, logs and OS/editor clutter
 venv/

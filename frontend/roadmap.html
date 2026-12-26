@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Roadmap | DAV Team · UGAC</title>
+  <script>
+    if (localStorage.getItem('cr-theme') === 'dark') document.documentElement.classList.add('dark');
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700&family=IBM+Plex+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./courses.css">
+  <link rel="stylesheet" href="./roadmap.css">
+</head>
+<body class="cx-body rm-body">
+
+<nav class="navbar">
+  <div class="nav-left">
+    <a href="/about" class="nav-brand-link">
+      <img id="dav-icon" class="nav-logo" src="./DAV_Logo.svg" alt="DAV">
+      <span class="nav-title"><span class="t-full">Data Analytics and Visualization Team</span><span class="t-short">DAV Team</span></span>
+    </a>
+  </div>
+  <div class="nav-right">
+    <a href="/" class="nav-docs-link"><span class="t-full">Recommender</span><span class="t-short">Recommend</span></a>
+    <a href="/courses.html" class="nav-docs-link">Courses</a>
+    <a href="/roadmap.html" class="nav-docs-link nav-active" aria-current="page">Roadmap</a>
+    <a href="/favourites.html" class="nav-docs-link"><span class="t-full">Favourites</span><span class="t-short">Favs</span></a>
+    <a href="/documentation" class="nav-docs-link nav-hide-xs"><span class="t-full">Documentation</span><span class="t-short">Docs</span></a>
+    <a href="/about" class="nav-docs-link nav-hide-xs">About</a>
+    <button class="theme-btn" id="theme-btn" type="button" title="Toggle theme" aria-label="Toggle dark mode">☀️</button>
+    <a href="https://ugac-iitb.github.io/UGAC-IITB/divisions/9" target="_blank" rel="noopener" class="nav-ugac-link">
+      <img id="ugac-icon" class="nav-ugac" src="./ugac_logo.svg" alt="UGAC">
+    </a>
+  </div>
+</nav>
+
+<main class="rm-shell">
+  <div class="rm-container">
+    <!-- Centered Title (matches Courses & Recommender) -->
+    <header class="rm-hero">
+      <h1 class="hero-title fade-up">Roadmap</h1>
+    </header>
+
+    <!-- Signed-out prompt -->
+    <div class="rm-center-state" id="rm-signin" hidden>
+      <i class="ti ti-lock rm-state-icon"></i>
+      <p class="rm-state-title">Sign in to build and save your roadmap</p>
+      <p class="rm-state-sub">Your completed courses, current semester, and saved plan are tied to your IITB roll number.</p>
+      <a class="cx-btn" href="/">Sign in on the Recommender</a>
+    </div>
+
+    <!-- Netflix-style Skeleton Loading State -->
+    <div class="rm-skel-wrap" id="rm-loading" aria-busy="true" aria-label="Loading roadmap" hidden>
+      <div class="rm-skel-toolbar">
+        <span class="rm-skel rm-skel-pill" style="width:240px;height:18px;"></span>
+        <span class="rm-skel-tb-right">
+          <span class="rm-skel rm-skel-pill" style="width:78px;height:28px;"></span>
+          <span class="rm-skel rm-skel-pill" style="width:108px;height:28px;"></span>
+        </span>
+      </div>
+      <div class="rm-skel-strip">
+        <span class="rm-skel rm-skel-line" style="width:180px;height:12px;"></span>
+        <span class="rm-skel rm-skel-line" style="width:100%;height:11px;border-radius:6px;"></span>
+        <span class="rm-skel rm-skel-line" style="width:65%;height:11px;"></span>
+      </div>
+      <div class="rm-skel-spine">
+        <span class="rm-skel rm-skel-dot"></span>
+        <span class="rm-skel rm-skel-dot"></span>
+        <span class="rm-skel rm-skel-dot"></span>
+        <span class="rm-skel rm-skel-dot"></span>
+        <span class="rm-skel rm-skel-dot"></span>
+        <span class="rm-skel rm-skel-dot"></span>
+      </div>
+      <div class="rm-skel-grid">
+        <div class="rm-skel-card"><span class="rm-skel rm-skel-line" style="width:45%;height:15px;"></span><span class="rm-skel rm-skel-line" style="width:100%;height:6px;"></span><span class="rm-skel rm-skel-block"></span><span class="rm-skel rm-skel-block"></span></div>
+        <div class="rm-skel-card"><span class="rm-skel rm-skel-line" style="width:40%;height:15px;"></span><span class="rm-skel rm-skel-line" style="width:100%;height:6px;"></span><span class="rm-skel rm-skel-block"></span><span class="rm-skel rm-skel-block"></span></div>
+        <div class="rm-skel-card"><span class="rm-skel rm-skel-line" style="width:38%;height:15px;"></span><span class="rm-skel rm-skel-line" style="width:100%;height:6px;"></span><span class="rm-skel rm-skel-block"></span></div>
+        <div class="rm-skel-card"><span class="rm-skel rm-skel-line" style="width:36%;height:15px;"></span><span class="rm-skel rm-skel-line" style="width:100%;height:6px;"></span><span class="rm-skel rm-skel-block" style="height:56px;"></span></div>
+        <div class="rm-skel-card"><span class="rm-skel rm-skel-line" style="width:36%;height:15px;"></span><span class="rm-skel rm-skel-line" style="width:100%;height:6px;"></span><span class="rm-skel rm-skel-block" style="height:56px;"></span></div>
+        <div class="rm-skel-card"><span class="rm-skel rm-skel-line" style="width:36%;height:15px;"></span><span class="rm-skel rm-skel-line" style="width:100%;height:6px;"></span><span class="rm-skel rm-skel-block" style="height:56px;"></span></div>
+      </div>
+    </div>
+
+    <!-- Main App Shell (constrained to 1120px) -->
+    <section class="rm-app" id="rm-app" hidden>
+      <!-- Single Compact Toolbar -->
+      <header class="rm-toolbar">
+        <div class="rm-tb-left">
+          <button type="button" class="rm-profile-trigger" id="rm-profile-btn" aria-expanded="false">
+            <span id="rm-profile-summary">Loading profile...</span>
+            <i class="ti ti-chevron-down"></i>
+          </button>
+        </div>
+
+        <div class="rm-tb-right">
+          <button type="button" class="rm-tb-btn" id="rm-minors-btn" aria-expanded="false">
+            <span id="rm-minors-label">Minors</span>
+            <i class="ti ti-chevron-down"></i>
+          </button>
+          <button type="button" class="rm-tb-btn rm-tb-primary" id="rm-drawer-btn">
+            <i class="ti ti-plus"></i><span>Add courses</span>
+          </button>
+          <span class="rm-save-state" id="rm-save-state" aria-live="polite">Saved</span>
+          <div class="rm-menu-anchor">
+            <button type="button" class="rm-icon-btn" id="rm-more-btn" aria-label="More options" aria-expanded="false">
+              <i class="ti ti-dots"></i>
+            </button>
+            <div class="rm-popover rm-pop-right" id="rm-more-pop" hidden>
+              <button type="button" class="rm-pop-item" id="rm-act-profile"><i class="ti ti-user"></i> Edit profile &amp; past courses</button>
+              <button type="button" class="rm-pop-item" id="rm-act-tour"><i class="ti ti-map"></i> Take a quick tour</button>
+              <button type="button" class="rm-pop-item" id="rm-act-suggest"><i class="ti ti-sparkles"></i> Preview suggestions</button>
+              <div class="rm-pop-sep"></div>
+              <button type="button" class="rm-pop-item rm-pop-danger" id="rm-act-reset"><i class="ti ti-trash"></i> Reset planned courses...</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Profile / Completed Cores & +Add Past Elective Popover -->
+        <div class="rm-popover rm-pop-left rm-pop-wide" id="rm-profile-pop" hidden>
+          <div class="rm-pop-title">Profile <span class="rm-mono" id="rm-pop-sid"></span></div>
+          <div class="rm-pop-fields">
+            <label>Degree<select id="rm-degree" aria-label="Degree"></select></label>
+            <label>Department<select id="rm-dept" aria-label="Department"></select></label>
+            <label>Academic standing<select id="rm-acad-cat" aria-label="Academic standing"></select></label>
+          </div>
+          <div class="rm-pop-sep"></div>
+          <div class="rm-pop-subtitle">Add past or ongoing elective</div>
+          <form class="rm-pop-add-form" id="rm-add-done-form">
+            <input type="text" id="rm-add-done-input" placeholder="Code (e.g. CS 213)" autocomplete="off" aria-label="Add completed course code">
+            <select id="rm-add-done-tag" aria-label="Tag for added course"></select>
+            <button type="submit" class="rm-tb-btn">Add</button>
+          </form>
+          <div class="rm-pop-sep"></div>
+          <button type="button" class="rm-pop-toggle" id="rm-toggle-cores">Show cores &amp; 1st-year courses</button>
+          <div class="rm-pop-cores" id="rm-done-cores" hidden></div>
+        </div>
+
+        <!-- Minors Popover -->
+        <div class="rm-popover rm-pop-minors" id="rm-minors-pop" hidden>
+          <div class="rm-pop-title">Minor goals</div>
+          <div class="rm-pop-fields" id="rm-minors-fields"></div>
+          <div class="rm-pop-minor-detail" id="rm-minor-detail"></div>
+          <div class="rm-pop-policy-note" id="rm-minor-policy">Minor courses can only be registered during pre-registration and are allotted by highest CPI. Finish all 30 cr within 4 yrs (B.Tech./B.S.) or 5 yrs (DD).</div>
+        </div>
+      </header>
+
+      <!-- One-line Credit Summary Strip with thin inline progress bars -->
+      <section class="rm-strip" id="rm-strip" hidden></section>
+
+      <!-- Quiet auto-detected minors strip (above semester grid, never inside a semester column) -->
+      <section class="rm-detected-bar" id="rm-detected-bar" hidden></section>
+
+      <!-- Horizontal Timeline Spine (Sem 3 to 8/10) -->
+      <nav class="rm-spine" id="rm-spine" aria-label="Semester timeline" hidden></nav>
+
+      <!-- Setup prompt when department not chosen -->
+      <div class="rm-dept-prompt" id="rm-dept-prompt" hidden>
+        <p>Select your degree and department to load your completed courses and semester timeline.</p>
+        <button type="button" class="rm-tb-btn rm-tb-primary" id="rm-dept-prompt-btn">Choose department</button>
+      </div>
+
+      <!-- 3-Column Wrapped Semester Grid (zero horizontal scrolling) -->
+      <section class="rm-grid-wrap" id="rm-board-scroll" hidden>
+        <div class="rm-timeline" id="rm-timeline"></div>
+      </section>
+
+      <!-- Bottom Faint Disclaimer -->
+      <footer class="rm-disclaimer">
+        <div class="rm-disc-row">
+          <span class="rm-disc-text">
+            <i class="ti ti-info-circle" aria-hidden="true"></i>
+            <span id="rm-advisory-short">Evaluated using latest Autumn 2026-27 &amp; Spring 2026-27 rules. Always confirm on ASC before registration.</span>
+            <button type="button" class="rm-disc-link" id="rm-disc-toggle">Details</button>
+          </span>
+          <span class="rm-disc-note">Defaults: Dept 18 · STEM 12 · HASMED 12 · Open 30 · Honours 24 (editable in Breakdown)</span>
+        </div>
+        <p class="rm-disc-more" id="rm-disc-more" hidden>According to the latest semester rules (Autumn 2026-27 &amp; Spring 2026-27), the allowed roadmap is shown above. Per the IITB UG Rulebook (June 2025): semester load caps depend on academic standing (Standard: 54 cr, Cat II-IV: 48 cr, Cat V: 36 cr, ARP: 24 cr; minimum 18 cr except final sem; DDP excluded); Minor courses are pre-registration only, CPI-allotted, must be outside your major discipline, and must be completed within 4 yrs (B.Tech./B.S.) or 5 yrs (DD). Non-M completed courses default to ALC and are marked as potential minor courses when they appear in a minor basket. Each course can only count toward one minor. Blocked courses are excluded from credit totals.</p>
+      </footer>
+    </section>
+  </div>
+</main>
+
+<!-- Non-blocking Slide-Over Course Picker Drawer -->
+<aside class="rm-drawer" id="rm-drawer" aria-label="Add courses" hidden>
+  <div class="rm-drawer-head">
+    <span class="rm-drawer-title">Add courses <span class="rm-drawer-count" id="rm-bank-count"></span></span>
+    <button type="button" class="rm-icon-btn" id="rm-drawer-close" aria-label="Close picker"><i class="ti ti-x"></i></button>
+  </div>
+  <div class="rm-bank-tabs" id="rm-bank-tabs" role="tablist"></div>
+  <div class="rm-drawer-filters">
+    <label class="rm-search">
+      <i class="ti ti-search" aria-hidden="true"></i>
+      <input type="search" id="rm-bank-q" placeholder="Dept code (e.g. CS) or course name" autocomplete="off">
+    </label>
+    <select id="rm-bank-term" aria-label="Filter by offering term">
+      <option value="all">All terms</option>
+      <option value="Autumn">Autumn</option>
+      <option value="Spring">Spring</option>
+    </select>
+  </div>
+  <p class="rm-drawer-hint">Drag any course into a semester, or use <strong>+ Sem</strong>.</p>
+  <div class="rm-bank-list" id="rm-bank-list"></div>
+</aside>
+
+<!-- Animated Ghost Cursor Overlay -->
+<div class="rm-ghost-cursor" id="rm-ghost-cursor" aria-hidden="true" hidden>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="white" stroke-width="1.5">
+    <path d="M5 3l14 9-6.5 1.5L9.5 21z"/>
+  </svg>
+  <span class="rm-ghost-cursor-chip" id="rm-ghost-cursor-chip"></span>
+</div>
+
+<!-- Floating Weekly Mini Timetable (shown on hover or pin) -->
+<aside class="rm-tt-panel" id="rm-tt-panel" aria-label="Semester weekly timetable" hidden></aside>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<script src="./roadmap.js"></script>
+</body>
+</html>

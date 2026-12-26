@@ -60,11 +60,17 @@ const DEPARTMENTS = [
 
 /* ── State ─────────────────────────────────────────────────────── */
 let COURSES = [], BY_ID = {}, DEPTS = [], SLOTS = [], BATCH_YEARS = [], ONLY_DEPTS = [], MINOR_BRANCHES = [], DESC = null;
+let SEMESTERS = [], CURRENT_SEM = '';
 let STATUSES = null;                          // course id -> [status, reason] when signed in
 const F = freshFilters();
 let VIEW = [], shown = 0;
 const session = readSession();
 const profile = readProfile();
+
+if (!IS_FAVS_PAGE) {
+  const urlSem = new URLSearchParams(window.location.search).get('sem');
+  CURRENT_SEM = urlSem || sessionStorage.getItem('cx-sem') || '';
+}
 
 function freshFilters(sort) {
   return { q: '', depts: new Set(), slots: new Set(), grade: 0, graded: false, levels: new Set(),
@@ -133,7 +139,37 @@ function skeletons(n) {
     '<div class="cx-card cx-skel"><i></i><i></i><i></i><i></i></div>').join('');
 }
 
+function renderSemesterBar() {
+  const bar = $('cx-sem-bar');
+  if (!bar || IS_FAVS_PAGE || !SEMESTERS.length) return;
+  bar.hidden = false;
+  bar.innerHTML = SEMESTERS.map(s => `
+    <button type="button" class="cx-sem-btn${s.key === CURRENT_SEM ? ' is-on' : ''}"
+            data-sem="${esc(s.key)}" role="tab" aria-selected="${s.key === CURRENT_SEM}">
+      ${esc(s.label)}${s.is_archive ? '<span class="cx-sem-tag">Archive</span>' : ''}
+    </button>`).join('');
+  bar.querySelectorAll('[data-sem]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.sem;
+      if (!next || next === CURRENT_SEM) return;
+      CURRENT_SEM = next;
+      sessionStorage.setItem('cx-sem', next);
+      const u = new URL(window.location.href);
+      u.searchParams.set('sem', next);
+      history.replaceState(null, '', u.toString());
+      DESC = null;
+      STATUSES = null;
+      BY_ID = {};
+      F.depts.clear(); F.slots.clear(); F.levels.clear(); F.openYears.clear();
+      F.credits.clear(); F.types.clear(); F.onlyDept = ''; F.minorDept = ''; F.status = 'all';
+      load();
+    });
+  });
+}
+
+let loadSeq = 0;
 async function load() {
+  const seq = ++loadSeq;
   $('cx-error').hidden = true;
   if (IS_FAVS_PAGE && !session) {
     $('cx-grid').setAttribute('aria-busy', 'false');
@@ -147,12 +183,17 @@ async function load() {
   }
   skeletons(IS_FAVS_PAGE ? 6 : 9);
   try {
-    const cat = await getJSON('/api/catalogue?v=2');
+    const qs = (!IS_FAVS_PAGE && CURRENT_SEM) ? `?sem=${encodeURIComponent(CURRENT_SEM)}&v=3` : '?v=3';
+    const cat = await getJSON('/api/catalogue' + qs);
+    if (seq !== loadSeq) return;
+    CURRENT_SEM = cat.sem_key || CURRENT_SEM;
+    SEMESTERS = cat.semesters || [];
     DEPTS = cat.departments;
     SLOTS = cat.slots;
     BATCH_YEARS = cat.batch_years || ['2025', '2024', '2023', '2022'];
     ONLY_DEPTS = cat.only_depts || [];
     MINOR_BRANCHES = cat.minor_branches || [];
+    BY_ID = {};
     const deptName = Object.fromEntries(DEPTS.map(d => [d.id, d.name]));
     cat.courses.forEach(c => {
       BY_ID[c.id] = c;
@@ -172,15 +213,21 @@ async function load() {
       if ($('cx-no-favs')) $('cx-no-favs').hidden = COURSES.length > 0;
     } else {
       COURSES = cat.courses;
-      $('cx-sub').textContent = `${fmtInt(COURSES.length)} courses running in ${cat.semester} ${cat.year}.`;
+      const archiveBadge = cat.is_archive
+        ? ' <span class="cx-archive-pill"><i class="ti ti-archive"></i>Archive · pre-reg tags are 2026–27 only</span>'
+        : '';
+      $('cx-sub').innerHTML = `${fmtInt(COURSES.length)} courses running in ${esc(cat.semester)} ${esc(cat.year)}.${archiveBadge}`;
+      renderSemesterBar();
     }
     $('cx-grid').setAttribute('aria-busy', 'false');
     renderPills();
     renderMe();
     apply();
-    getJSON('/api/catalogue/descriptions').then(d => { DESC = d; }).catch(() => { DESC = {}; });
+    const dqs = (!IS_FAVS_PAGE && CURRENT_SEM) ? `?sem=${encodeURIComponent(CURRENT_SEM)}` : '';
+    getJSON('/api/catalogue/descriptions' + dqs).then(d => { if (seq === loadSeq) DESC = d; }).catch(() => { if (seq === loadSeq) DESC = {}; });
     if (session) loadEligibility();
   } catch (e) {
+    if (seq !== loadSeq) return;
     $('cx-grid').innerHTML = '';
     $('cx-error-msg').textContent = 'Check your connection and try again.';
     $('cx-error').hidden = false;
@@ -234,7 +281,11 @@ async function loadEligibility() {
       STATUSES = map;
       if (F.sort === 'code') F.sort = 'elig';
     } else {
-      const data = await postJSON('/api/catalogue/eligibility', { degree: profile.degree, department: profile.department });
+      const data = await postJSON('/api/catalogue/eligibility', {
+        degree: profile.degree,
+        department: profile.department,
+        semester: CURRENT_SEM || undefined,
+      });
       if (seq !== eligSeq) return;
       STATUSES = data.statuses || {};
       if (F.sort === 'code') F.sort = 'elig';
@@ -517,7 +568,7 @@ function gradesHTML(c, full) {
 function callout(c) {
   const st = statusOf(c);
   if (!st) return '';
-  const reason = st[1] && st[1] !== STATUS[st[0]].label ? ' — ' + esc(st[1]) : '';
+  const reason = st[1] && st[1] !== STATUS[st[0]].label ? ' - ' + esc(st[1]) : '';
   return `<div class="cx-callout st-${st[0]}"><i class="cx-dot"></i><span><b>${STATUS[st[0]].label}</b>${reason}</span></div>`;
 }
 

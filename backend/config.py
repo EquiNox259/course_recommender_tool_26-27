@@ -87,7 +87,7 @@ FLASK_SECRET  = os.environ["FLASK_SECRET"]
 OTP_EXPIRY_SEC = int(os.environ.get("OTP_EXPIRY_SEC", 600))                    # 10 minutes
 DEV_BYPASS_OTP  = os.environ.get("DEV_BYPASS_OTP", "false").lower() == "true"
 
-# IITB SSO (Gymkhana OAuth 2.0 / OIDC) — runs in parallel to Webmail OTP when enabled.
+# IITB SSO (Gymkhana OAuth 2.0 / OIDC) - runs in parallel to Webmail OTP when enabled.
 # Defaults are safe placeholders; set SSO_ENABLED=true and fill credentials to activate.
 SSO_ENABLED       = os.environ.get("SSO_ENABLED", "false").strip().lower() == "true"
 SSO_CLIENT_ID     = os.environ.get("SSO_CLIENT_ID", "").strip()
@@ -117,6 +117,124 @@ GSHEETS_SPREADSHEET_NAME = os.environ.get("GSHEETS_SPREADSHEET_NAME", "Course Re
 
 # Frontend
 FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "http://127.0.0.1:5000")
+
+# ── Multi-semester registry ───────────────────────────────────────────────
+# Ordered newest-first. 'has_faiss' marks semesters with prebuilt FAISS indexes for the recommender.
+SEMESTER_REGISTRY = {
+    "2026-spring": {
+        "key": "2026-spring",
+        "label": "Spring 2026–27",
+        "short_label": "Spr 26–27",
+        "semester": "Spring",
+        "academic_year_start": 2026,
+        "courses": "courses_spring_2026-2027.csv",
+        "alt_courses": "courses_autumn_2026-2027.csv",
+        "prereq": "Prerequisite_spring_2026-2027.xlsx",
+        "grades": [
+            ("2024 Spring", "Grades2024Spring.csv"),
+            ("2025 Spring", "Grades2025Spring.csv"),
+        ],
+        "prereg": True,
+        "has_faiss": True,
+        "faiss": "course_index_spring.faiss",
+        "faiss_meta": "courses_metadata_spring.csv",
+        "is_archive": False,
+    },
+    "2026-autumn": {
+        "key": "2026-autumn",
+        "label": "Autumn 2026–27",
+        "short_label": "Aut 26–27",
+        "semester": "Autumn",
+        "academic_year_start": 2026,
+        "courses": "courses_autumn_2026-2027.csv",
+        "alt_courses": "courses_spring_2025-2026.csv",
+        "prereq": "Prerequisite_2026-27.xlsx",
+        "grades": [
+            ("2024 Autumn", "Grades2024Autumn.csv"),
+            ("2025 Autumn", "Grades2025Autumn.csv"),
+        ],
+        "prereg": True,
+        "has_faiss": True,
+        "faiss": "course_index_autumn.faiss",
+        "faiss_meta": "courses_metadata_autumn.csv",
+        "is_archive": False,
+    },
+    "2025-spring": {
+        "key": "2025-spring",
+        "label": "Spring 2025–26",
+        "short_label": "Spr 25–26",
+        "semester": "Spring",
+        "academic_year_start": 2025,
+        "courses": "courses_spring_2025-2026.csv",
+        "alt_courses": "courses_autumn_2025-2026.csv",
+        "prereq": "Prerequisite_new.xlsx",
+        "grades": [
+            ("2024 Spring", "Grades2024Spring.csv"),
+            ("2025 Spring", "Grades2025Spring.csv"),
+        ],
+        "prereg": False,
+        "has_faiss": False,
+        "faiss": None,
+        "faiss_meta": None,
+        "is_archive": True,
+    },
+    "2025-autumn": {
+        "key": "2025-autumn",
+        "label": "Autumn 2025–26",
+        "short_label": "Aut 25–26",
+        "semester": "Autumn",
+        "academic_year_start": 2025,
+        "courses": "courses_autumn_2025-2026.csv",
+        "alt_courses": "Autumn 2024-25 Running Courses.csv",
+        "prereq": "Prerequisite.xlsx",
+        "grades": [
+            ("2024 Autumn", "Grades2024Autumn.csv"),
+            ("2025 Autumn", "Grades2025Autumn.csv"),
+        ],
+        "prereg": False,
+        "has_faiss": False,
+        "faiss": None,
+        "faiss_meta": None,
+        "is_archive": True,
+    },
+}
+
+_env_default_key = f"{ACADEMIC_YEAR_START}-{SEMESTER.lower()}"
+DEFAULT_SEMESTER_KEY = _env_default_key if _env_default_key in SEMESTER_REGISTRY else "2026-spring"
+
+
+def resolve_semester_key(raw=None, require_faiss=False):
+    """Return a valid key from SEMESTER_REGISTRY, falling back to DEFAULT_SEMESTER_KEY."""
+    key = str(raw or "").strip().lower()
+    if key in SEMESTER_REGISTRY:
+        if not require_faiss or SEMESTER_REGISTRY[key].get("has_faiss"):
+            return key
+    if require_faiss and not SEMESTER_REGISTRY[DEFAULT_SEMESTER_KEY].get("has_faiss"):
+        return next((k for k, v in SEMESTER_REGISTRY.items() if v.get("has_faiss")), "2026-spring")
+    return DEFAULT_SEMESTER_KEY
+
+
+def get_semester_config(sem_key=None):
+    return SEMESTER_REGISTRY[resolve_semester_key(sem_key)]
+
+
+def list_semesters(require_faiss=False):
+    out = []
+    for k, cfg in SEMESTER_REGISTRY.items():
+        if require_faiss and not cfg.get("has_faiss"):
+            continue
+        out.append({
+            "key": k,
+            "label": cfg["label"],
+            "short_label": cfg["short_label"],
+            "semester": cfg["semester"],
+            "academic_year_start": cfg["academic_year_start"],
+            "is_archive": bool(cfg["is_archive"]),
+            "has_faiss": bool(cfg["has_faiss"]),
+            "is_default": k == DEFAULT_SEMESTER_KEY,
+        })
+    return out
+
 
 # Pre-registration
 PREREG_MODE = True

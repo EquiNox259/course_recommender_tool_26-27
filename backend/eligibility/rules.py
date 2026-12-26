@@ -1,44 +1,52 @@
 import ast
+import threading
+from contextlib import contextmanager
 import numpy as np
 import re, os
 import pandas as pd
 from departments import DEPT_CODE_TO_NAME, LEGACY_DEPT_NAMES, canonical_department
-from config import RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, PREREQ_PATH, COURSES_HISTORY_PATH, CORE_COURSES_PATH, PREREG_MODE, HIGH_DEMAND_COURSES_PATH, HIGH_DEMAND_CRITERIA_PATH, PREREG_MINOR_PATH, PREREG_CRITERIA_PATH, SEMESTER, ACADEMIC_YEAR_START, GRADES_2024_PATH, GRADES_2025_PATH
+import config as _cfg
+from config import (
+    RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, PREREQ_PATH, COURSES_HISTORY_PATH,
+    CORE_COURSES_PATH, PREREG_MODE, HIGH_DEMAND_COURSES_PATH, HIGH_DEMAND_CRITERIA_PATH,
+    PREREG_MINOR_PATH, PREREG_CRITERIA_PATH, SEMESTER, ACADEMIC_YEAR_START,
+    GRADES_2024_PATH, GRADES_2025_PATH, DATASET_DIR, DEFAULT_SEMESTER_KEY,
+    SEMESTER_REGISTRY, resolve_semester_key,
+)
 from collections import defaultdict
 from datetime import datetime
 
-data = pd.read_csv(COURSES_HISTORY_PATH)
-df = pd.read_csv(RUNNING_COURSES_PATH)
-df_alt = pd.read_csv(RUNNING_COURSES_PATH_ALT)
-# Blank Division cells (regular/elective sections) are read as NaN; treat them as '' so they
-# are labelled "Elective" and match the restriction lookup the same way a blank did before.
-for _d in (df, df_alt):
-    if 'Division' in _d.columns:
-        _d['Division'] = _d['Division'].fillna('')
-rename_map = {
+_RENAME_MAP = {
     "Restrictions": "Restriction",
     "Course Description": "Description",
     "Instructor(s)": "Instructor",
     "Biometric Attendance Enabled?": "Biometric Attendance Enabled",
     "Division Defined": "Session/Division Defined",
-    "Self-Study": "Self Study"
+    "Self-Study": "Self Study",
 }
-df.rename(columns=rename_map, inplace=True)
+
+
+def normalize_running_df(path):
+    """Load a running-courses CSV and normalize column names across 2025-26 and 2026-27 schemas."""
+    frame = pd.read_csv(path)
+    frame.rename(columns=_RENAME_MAP, inplace=True)
+    if 'Credits' not in frame.columns and 'Total Credits' in frame.columns:
+        frame['Credits'] = frame['Total Credits']
+    # Blank Division cells (regular/elective sections) are read as NaN; treat them as '' so they
+    # are labelled "Elective" and match the restriction lookup the same way a blank did before.
+    if 'Division' in frame.columns:
+        frame['Division'] = frame['Division'].fillna('')
+    return frame
+
+
+data = pd.read_csv(COURSES_HISTORY_PATH)
+df = normalize_running_df(RUNNING_COURSES_PATH)
+df_alt = normalize_running_df(RUNNING_COURSES_PATH_ALT)
 df_prereq = pd.read_excel(PREREQ_PATH)
 df_prereq['CourseCode'] = df_prereq['CourseCode'].astype(str).str.replace(" ", "", regex=False).str.upper()
 df_core = pd.read_csv(CORE_COURSES_PATH)
 df_core['Branch'] = df_core['Branch'].replace(LEGACY_DEPT_NAMES)   # e.g. 'Applied Geophysics' -> 'Earth Sciences'
 df_core_sem = df_core[df_core['Sem'] == SEMESTER].copy()
-
-rename_map = {
-    "Restrictions": "Restriction",
-    "Course Description": "Description",
-    "Instructor(s)": "Instructor",
-    "Biometric Attendance Enabled?": "Biometric Attendance Enabled",
-    "Division Defined": "Session/Division Defined",
-    "Self-Study": "Self Study"
-}
-df.rename(columns=rename_map, inplace=True)
 
 # Build slot-number lookup from running courses: course_code -> set of slot numbers
 # (a course may appear in multiple divisions with different slots)
@@ -434,7 +442,9 @@ def _build_year_restriction_msg(restrictions, department, Degree):
         return f"Available for {labels[0]} and {labels[1]} year students only"
     return f"Available for {', '.join(labels[:-1])}, and {labels[-1]} year students only"
 
-def check_restriction(Degree,year,department,course_code, data=data_modified, is_minor=False, division=None):
+def check_restriction(Degree,year,department,course_code, data=None, is_minor=False, division=None):
+    if data is None:
+        data = data_modified
     year=str(year)
     course_code_norm = str(course_code).replace(" ", "").upper().strip()
     # Check if course_code exists in the data
@@ -539,7 +549,9 @@ def check_restriction(Degree,year,department,course_code, data=data_modified, is
     return results[0] if results else 'Restricted'
 
 #check prerequsite
-def check_prereq(course_code,course_hist,degree = None, department=None, data=df_prereq, history_known=True):
+def check_prereq(course_code,course_hist,degree = None, department=None, data=None, history_known=True):
+    if data is None:
+        data = df_prereq
     # history_known=False (guest session): there is no course record to check against, so course
     # prerequisites are treated as met; instructor-consent rules still apply.
     # Normalize course_code to a stripped uppercase code (without spaces)
@@ -2006,3 +2018,302 @@ def recommender(student_id, Degree, year, department, desired_courses, manual_co
 
 '''list_= recommender('24b0350','B.tech','2024','Chemical Engineering',['CS 213','SI 505','SI 427','CL 603','CL 688','SI 402'])
 print(list_)'''
+
+
+# ── Multi-semester state cache & thread-safe switcher ──────────────────────
+_SEMESTER_LOCK = threading.RLock()
+_STATE_KEYS = (
+    'SEMESTER', 'ACADEMIC_YEAR_START', 'PREREG_MODE',
+    'df', 'df_alt', 'df_prereq', 'df_core_sem', 'data_modified',
+    'running_slot_map', 'course_meta', 'course_divisions',
+    'half_semester_map', 'half_semester_known',
+    'historical_divisions', 'courses_with_minor_variant',
+    'm_tag_set', 'equiv_map', 'grade_stats_db', '_course_name_map',
+    'high_demand_codes', 'high_demand_criteria',
+    'prereg_round_criteria', 'prereg_round_of',
+    'PREREG_PREREQ_EXEMPT', 'PREREG_MINOR_CODES',
+)
+
+
+def _snapshot_current_state():
+    g = globals()
+    return {k: g[k] for k in _STATE_KEYS}
+
+
+def _apply_semester_state(state):
+    g = globals()
+    for k in _STATE_KEYS:
+        g[k] = state[k]
+
+
+def _parse_restrictions_column(series):
+    restrictions_modified = []
+    for i in series:
+        if pd.isna(i):
+            i_array_np_T = 'No restrictions'
+        elif isinstance(i, str):
+            s = i.strip()
+            if not s or s == 'No restrictions':
+                i_array_np_T = 'No restrictions'
+            else:
+                try:
+                    i_array = ast.literal_eval(s)
+                    i_array_np = np.array(i_array)
+                    i_array_np_T = np.transpose(i_array_np)
+                except Exception:
+                    i_array_np_T = 'No restrictions'
+        elif isinstance(i, np.ndarray):
+            i_array_np_T = np.transpose(i)
+        else:
+            i_array_np_T = i
+        restrictions_modified.append(i_array_np_T)
+    return restrictions_modified
+
+
+def _build_grade_stats_for(sources):
+    year_data = {}
+    for year_label, path in sources:
+        try:
+            df_g = pd.read_csv(path)
+        except Exception:
+            continue
+        available = [c for c in _GRADE_ORDER if c in df_g.columns]
+        num_cols = available + ['Total']
+        df_g[num_cols] = df_g[num_cols].apply(pd.to_numeric, errors='coerce').fillna(0)
+        for _, row in df_g.iterrows():
+            code = str(row['Course Code']).replace(" ", "").upper().strip()
+            division = str(row['Division']).strip() if 'Division' in df_g.columns else 'Main'
+            total = row['Total']
+            if total <= 0:
+                continue
+            grades = {col: int(row[col]) for col in available if row[col] > 0}
+            if not grades:
+                continue
+            entry = {
+                'division': division,
+                'grades': grades,
+                'total': int(total),
+                'score_aa_ab': (row.get('AA', 0) + row.get('AB', 0)) / total,
+                'pct_ap': round(row.get('AP', 0) / total * 100, 1),
+                'pct_aa': round(row.get('AA', 0) / total * 100, 1),
+                'pct_aa_ab': round((row.get('AA', 0) + row.get('AB', 0)) / total * 100, 1),
+            }
+            year_data.setdefault(code, {}).setdefault(year_label, []).append(entry)
+    return year_data
+
+
+def _build_semester_state(sem_key):
+    key = resolve_semester_key(sem_key)
+    sc = SEMESTER_REGISTRY[key]
+    sem_name = sc['semester']
+    ay_start = sc['academic_year_start']
+    prereg_on = bool(_cfg.PREREG_MODE and sc.get('prereg'))
+
+    courses_path = os.path.join(DATASET_DIR, sc['courses'])
+    alt_path = os.path.join(DATASET_DIR, sc['alt_courses'])
+    prereq_path = os.path.join(DATASET_DIR, sc['prereq'])
+
+    s_df = normalize_running_df(courses_path)
+    s_df_alt = normalize_running_df(alt_path) if os.path.exists(alt_path) else s_df.iloc[0:0].copy()
+    s_prereq = pd.read_excel(prereq_path)
+    s_prereq['CourseCode'] = s_prereq['CourseCode'].astype(str).str.replace(" ", "", regex=False).str.upper()
+    s_core_sem = df_core[df_core['Sem'] == sem_name].copy()
+
+    s_slot_map = {}
+    s_raw = defaultdict(list)
+    s_name_map = {}
+    for _, row in s_df.iterrows():
+        code = str(row['Course Code']).replace(" ", "").upper().strip()
+        if not code:
+            continue
+        _sns = extract_slot_labels(row.get('Slot', ''))
+        for _sn in _sns:
+            s_slot_map.setdefault(code, set()).add(_sn)
+
+        div = str(row.get('Division', '')).strip()
+        _raw_cred = row.get('Credits', '')
+        _cred_str = '' if pd.isna(_raw_cred) else str(_raw_cred).strip()
+        try:
+            _credits = int(float(_cred_str)) if _cred_str else 6
+        except (ValueError, TypeError):
+            _credits = 6
+        s_raw[code].append({
+            "slot":        str(row.get('Slot', 'N/A')),
+            "slot_num":    extract_slot_num(row.get('Slot', '')),
+            "slot_labels": sorted(_sns),
+            "instructor":  ('N/A' if pd.isna(row.get('Instructor')) or not str(row.get('Instructor')).strip()
+                            else str(row.get('Instructor')).strip()),
+            "description": ('' if pd.isna(row.get('Description')) else str(row.get('Description')).strip()),
+            "credits":     _credits,
+            "division":    div,
+            "is_minor":    (div == 'M'),
+            "label":       ("Minor" if div == 'M' else "Elective" if not div else div.strip()),
+        })
+        _cn = str(row.get('Course Name', '')).strip()
+        if _cn and _cn.lower() not in ('nan', ''):
+            s_name_map.setdefault(code, _cn)
+
+    s_course_meta = {}
+    s_course_divisions = {}
+    for code, rows in s_raw.items():
+        s_course_divisions[code] = rows
+        default = next((r for r in rows if not r['is_minor']), rows[0])
+        s_course_meta[code] = {
+            "slot":        default['slot'],
+            "instructor":  default['instructor'],
+            "description": default['description'],
+            "credits":     default.get('credits', 6),
+        }
+
+    s_hs_map = {}
+    s_hs_known = False
+    if 'Venue' in s_df.columns:
+        _hs_vals = {}
+        for _hk, _hv in zip(s_df['Course Code'], s_df['Venue']):
+            _hk = str(_hk).replace(' ', '').upper().strip()
+            _hv = str(_hv).strip().split('\n')[-1].strip().lower().replace(' ', '')
+            _hs_vals.setdefault(_hk, set()).add(_hv)
+        s_hs_known = any(_v in ('fullsemester', 'firsthalf', 'secondhalf')
+                         for _vs in _hs_vals.values() for _v in _vs)
+        for _hk, _vals in _hs_vals.items():
+            if _vals <= {'firsthalf'}:
+                s_hs_map[_hk] = 'first'
+            elif _vals <= {'secondhalf'}:
+                s_hs_map[_hk] = 'second'
+            elif _vals & {'firsthalf', 'secondhalf'}:
+                s_hs_map[_hk] = ''
+    elif 'Half Semester' in s_df.columns:
+        s_hs_known = True
+        for _hk, _hv in zip(s_df['Course Code'], s_df['Half Semester']):
+            if str(_hv).strip().upper() in ('Y', 'YES', 'TRUE', '1'):
+                s_hs_map[str(_hk).replace(' ', '').upper().strip()] = ''
+
+    s_hist_divs = {}
+    for meta_df in (s_df, s_df_alt):
+        for _, row in meta_df.iterrows():
+            cn = str(row["Course Code"]).strip().replace(" ", "").upper()
+            s_hist_divs.setdefault(cn, set()).add(str(row.get("Division", "")).strip())
+    s_minor_var = {c for c, ds in s_hist_divs.items() if "M" in ds and any(d != "M" for d in ds)}
+    s_m_tag_set = {
+        str(row['Course Code']).strip().replace(' ', '').upper()
+        for _, row in s_df.iterrows()
+        if str(row.get('Division', '')).strip() == 'M'
+    }
+
+    s_equiv_map = {}
+    for _, erow in s_prereq[s_prereq['Type'] == 'equivalent'].iterrows():
+        code = str(erow['CourseCode']).strip().replace(' ', '')
+        raw = re.sub(r'\s+(\d)', r'\1', str(erow['Courses'])).upper()
+        codes = _peq.findall(raw)
+        s_equiv_map[code] = {
+            'regular': [c for c in codes if c not in s_m_tag_set],
+            'minor':   [c for c in codes if c in s_m_tag_set],
+        }
+
+    s_df['Restriction'] = _parse_restrictions_column(s_df['Restriction'])
+    s_df['CourseCodeNorm'] = s_df['Course Code'].astype(str).str.replace(" ", "", regex=False).str.upper()
+    s_data_modified = s_df.copy()
+
+    grade_sources = [(lbl, os.path.join(DATASET_DIR, fn)) for lbl, fn in sc.get('grades', [])]
+    s_grades = _build_grade_stats_for(grade_sources)
+
+    s_hd_codes = set()
+    s_hd_criteria = {}
+    s_pr_criteria = {}
+    s_pr_round = {}
+    s_pr_exempt = set()
+    s_pr_minor_codes = set()
+    if prereg_on:
+        ay_short = f"{ay_start}-{(ay_start + 1) % 100:02d}"
+        hd_c_path = os.path.join(DATASET_DIR, f"high_demand_courses_{ay_short}.csv")
+        hd_r_path = os.path.join(DATASET_DIR, f"high_demand_criteria_{ay_short}.csv")
+        pr_r_path = os.path.join(DATASET_DIR, f"ASC_Prereg_Criteria_{ay_short}.csv")
+        pr_m_path = os.path.join(DATASET_DIR, f"ASC_Prereg_Minor_{ay_short}.csv")
+        if os.path.exists(hd_c_path):
+            s_hd_codes = set(pd.read_csv(hd_c_path)["Course Code"].apply(norm_code))
+        if os.path.exists(hd_r_path):
+            _hd = pd.read_csv(hd_r_path)
+            _hd["_code_norm"] = _hd["Course Code"].apply(norm_code)
+            for _c, _g in _hd.groupby("_code_norm"):
+                s_hd_criteria[_c] = _g[
+                    ["Batch Year", "Department", "Program", "Acad Category", "Lower CPI", "Upper CPI"]
+                ].fillna("").to_dict("records")
+        if os.path.exists(pr_r_path):
+            _prc = pd.read_csv(pr_r_path, dtype=str)
+            _prc["_code_norm"] = _prc["Course Code"].apply(norm_code)
+            for _c, _g in _prc.groupby("_code_norm"):
+                s_pr_criteria[_c] = _g[
+                    ["Batch Year", "Department", "Program", "Acad Category", "Lower CPI", "Upper CPI"]
+                ].fillna("").to_dict("records")
+                s_pr_round[_c] = str(_g["Round"].iloc[0])
+        if os.path.exists(pr_m_path):
+            _pm = pd.read_csv(pr_m_path)
+            s_pr_exempt = {
+                str(r['Course Code']).replace(' ', '').upper().strip()
+                for _, r in _pm.iterrows()
+                if str(r['Prereq_Note']).strip().lower() == 'no'
+            }
+            s_pr_minor_codes = {str(c).replace(' ', '').upper().strip() for c in _pm['Course Code']}
+
+    return {
+        'SEMESTER': sem_name,
+        'ACADEMIC_YEAR_START': ay_start,
+        'PREREG_MODE': prereg_on,
+        'df': s_df,
+        'df_alt': s_df_alt,
+        'df_prereq': s_prereq,
+        'df_core_sem': s_core_sem,
+        'data_modified': s_data_modified,
+        'running_slot_map': s_slot_map,
+        'course_meta': s_course_meta,
+        'course_divisions': s_course_divisions,
+        'half_semester_map': s_hs_map,
+        'half_semester_known': s_hs_known,
+        'historical_divisions': s_hist_divs,
+        'courses_with_minor_variant': s_minor_var,
+        'm_tag_set': s_m_tag_set,
+        'equiv_map': s_equiv_map,
+        'grade_stats_db': s_grades,
+        '_course_name_map': s_name_map,
+        'high_demand_codes': s_hd_codes,
+        'high_demand_criteria': s_hd_criteria,
+        'prereg_round_criteria': s_pr_criteria,
+        'prereg_round_of': s_pr_round,
+        'PREREG_PREREQ_EXEMPT': s_pr_exempt,
+        'PREREG_MINOR_CODES': s_pr_minor_codes,
+    }
+
+
+_ACTIVE_SEM_KEY = DEFAULT_SEMESTER_KEY
+_SEMESTER_STATES = {DEFAULT_SEMESTER_KEY: _snapshot_current_state()}
+
+
+def get_active_semester_key():
+    return _ACTIVE_SEM_KEY
+
+
+def get_semester_state(sem_key=None):
+    key = resolve_semester_key(sem_key)
+    with _SEMESTER_LOCK:
+        if key not in _SEMESTER_STATES:
+            _SEMESTER_STATES[key] = _build_semester_state(key)
+        return _SEMESTER_STATES[key]
+
+
+@contextmanager
+def use_semester(sem_key=None):
+    """Thread-safe context manager switching rules.py globals to the requested semester."""
+    global _ACTIVE_SEM_KEY
+    key = resolve_semester_key(sem_key)
+    with _SEMESTER_LOCK:
+        prev_key = _ACTIVE_SEM_KEY
+        state = get_semester_state(key)
+        if key != prev_key:
+            _apply_semester_state(state)
+            _ACTIVE_SEM_KEY = key
+        try:
+            yield state
+        finally:
+            if _ACTIVE_SEM_KEY != prev_key:
+                _apply_semester_state(_SEMESTER_STATES[prev_key])
+                _ACTIVE_SEM_KEY = prev_key

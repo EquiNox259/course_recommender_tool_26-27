@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Course Recommender — DAV Team · UGAC</title>
+  <title>Course Recommender - DAV Team · UGAC</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&family=IBM+Plex+Mono:wght@500&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -23,6 +23,7 @@
   </div>
   <div class="nav-right">
     <a href="/courses.html" class="nav-docs-link">Courses</a>
+    <a href="/roadmap.html" class="nav-docs-link">Roadmap</a>
     <a href="/favourites.html" id="nav-favs-link" class="nav-docs-link"><span class="t-full">Favourites</span><span class="t-short">Favs</span></a>
     <a href="/documentation" class="nav-docs-link"><span class="t-full">Documentation</span><span class="t-short">Docs</span></a>
     <a href="/about" class="nav-docs-link">About</a>
@@ -114,10 +115,18 @@
   <div id="section-profile" style="display:none">
     <div class="profile-section fade-up">
       <div class="profile-hd">
-        <div class="profile-id" id="profile-id-label">Student Profile: —</div>
+        <div class="profile-id" id="profile-id-label">Student Profile: -</div>
         <button class="sign-out-btn" id="sign-out-btn" onclick="doSignOut()">Sign out</button>
       </div>
       <div class="profile-rule"></div>
+
+      <div id="rec-sem-toggle" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+        <span style="font-size:12px;font-weight:600;color:var(--ts);letter-spacing:.02em;">Target Semester</span>
+        <div id="rec-sem-pills" style="display:inline-flex;gap:4px;padding:3px;border-radius:999px;border:1px solid var(--bc);background:var(--pc);">
+          <button type="button" class="rec-sem-btn" data-sem="2026-spring" onclick="setRecSemester('2026-spring')" style="border:0;background:transparent;color:var(--ts);font-family:inherit;font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;cursor:pointer;">Spring 2026–27</button>
+          <button type="button" class="rec-sem-btn" data-sem="2026-autumn" onclick="setRecSemester('2026-autumn')" style="border:0;background:transparent;color:var(--ts);font-family:inherit;font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;cursor:pointer;">Autumn 2026–27</button>
+        </div>
+      </div>
 
       <div id="guest-note" class="guest-note" hidden>
         <span class="guest-note-icon" aria-hidden="true">&#9432;</span>
@@ -133,7 +142,7 @@
       <div class="form-pair">
         <div class="field">
           <select id="degree" required>
-            <option value="">—</option>
+            <option value="">-</option>
             <option>B.Tech.</option>
             <option>Dual Degree (B.Tech. + M.Tech.)</option>
             <option>B.S.</option>
@@ -149,7 +158,7 @@
 
       <div class="field" style="margin-bottom:20px;">
         <select id="department" required>
-          <option value="">—</option>
+          <option value="">-</option>
           <option>Aerospace Engineering</option>
           <option>Biosciences and Bioengineering</option>
           <option>Chemical Engineering</option>
@@ -448,7 +457,7 @@ try {
       sessionStorage.setItem('dav_token', _authToken);
       sessionStorage.setItem('dav_sid', data.student_id);
       sessionStorage.setItem('dav_token_ts', Date.now().toString());
-        // Dev bypass — treat exactly like a successful OTP verification
+        // Dev bypass - treat exactly like a successful OTP verification
         if (data.default_degree) {
             const sel = document.getElementById('degree');
             for (let opt of sel.options) {
@@ -487,7 +496,7 @@ function setYearField(guestYears) {
   if (guestYears) {
     el = document.createElement('select');
     el.required = true;
-    el.innerHTML = '<option value="">—</option>' + guestYears.map(y => `<option>${esc(y)}</option>`).join('');
+    el.innerHTML = '<option value="">-</option>' + guestYears.map(y => `<option>${esc(y)}</option>`).join('');
     el.addEventListener('change', () => {
       el.classList.toggle('has-value', !!el.value);
       loadCoreSlotOptions();
@@ -612,6 +621,7 @@ async function recheckClashesOnSlotChange() {
       degree,
       year,
       department,
+      semester: _selectedRecSemester,
       manual_history: manualHistory,
       courses: allCourses,
       is_minor_mode: !!_lastRecommendResponse.is_minor_mode,
@@ -676,7 +686,7 @@ async function loadCoreSlotOptions() {
   }
 
   try {
-    const data = await api('/api/core-slot-options', { degree, year, department });
+    const data = await api('/api/core-slot-options', { degree, year, department, semester: _selectedRecSemester });
     const courses = data.courses || [];
     _currentAmbiguousCourses = courses;
     if (!courses.length) {
@@ -754,6 +764,7 @@ async function doRecommend() {
   const core_slot_choices = getSelectedCoreSlots();
   _pendingRecommendArgs = {
     degree, year, department, interest, core_slot_choices,
+    semester: _selectedRecSemester,
     manual_history: _manualSubmitted ? document.getElementById('manual_history').value.trim() : '',
     manual_submitted: _manualSubmitted,
   };
@@ -865,7 +876,7 @@ async function doSignOut() {
   });
 
   // Reset UI state
-  document.getElementById('profile-id-label').textContent = 'Student Profile: —';
+  document.getElementById('profile-id-label').textContent = 'Student Profile: -';
   document.getElementById('send-otp-error').style.display  = 'none';
   document.getElementById('verify-otp-error').style.display = 'none';
   document.getElementById('fallback-alert').style.display   = 'none';
@@ -883,7 +894,7 @@ async function doSignOut() {
 }
 
 /* ════════════════════════════════════════════════════════════
-   RENDER RESULTS  —  replaces all the Jinja result templates
+   RENDER RESULTS  -  replaces all the Jinja result templates
    ════════════════════════════════════════════════════════════ */
 
 function renderResults(data) {
@@ -1274,7 +1285,7 @@ function buildEntry(c, section, isMinorMode, isLast) {
   if ((c.divisions || []).length > 1) {
     html += `<div class="entry-div-wrap"><select class="div-select" onclick="event.stopPropagation()" onchange="switchDivision(this)">`;
     (c.divisions || []).forEach((d, i) => {
-      const instrSuffix = (d.division && !d.is_minor) ? ` — ${esc(cleanInstructor(d.instructor))}` : '';
+      const instrSuffix = (d.division && !d.is_minor) ? ` - ${esc(cleanInstructor(d.instructor))}` : '';
       html += `<option value="${i}"${i === (c.default_idx || 0) ? ' selected' : ''} data-slot-num="${esc(d.slot_num||'N/A')}" data-instructor="${esc(cleanInstructor(d.instructor))}" data-is-minor="${d.is_minor?'true':'false'}">${esc(d.label)}${instrSuffix}</option>`;
     });
     html += `</select></div>`;
@@ -1431,7 +1442,7 @@ function buildGradeStats(gradeStats) {
 }
 
 /* ════════════════════════════════════════════════════════════
-   EXISTING JS  —  unchanged from original (no Jinja references)
+   EXISTING JS  -  unchanged from original (no Jinja references)
    ════════════════════════════════════════════════════════════ */
 
 function initSelects() {
@@ -1670,7 +1681,7 @@ function restoreSession() {
    Shown once per student (tracked server-side in the "Onboarding"
    worksheet, keyed by student ID). One step per click; every step
    spotlights an element and points an arrow at it. The Documentation
-   step only points at the link — it never navigates away.
+   step only points at the link - it never navigates away.
    ════════════════════════════════════════════════════════════ */
 const TOUR_STEPS = [
   { target: null,
@@ -1696,7 +1707,10 @@ const TOUR_STEPS = [
     text:  'It explains how recommendations, eligibility checks and filters work, and covers more than these tips. It will not open now; visit it whenever you like.' },
   { target: 'a.nav-docs-link[href="/courses.html"]',
     title: 'Browse and filter all running courses',
-    text:  'Want to explore the full catalogue yourself? Open Courses from the top bar to filter by department, batch year, minor, slot, grading, or class size.' }
+    text:  'Want to explore the full catalogue yourself? Open Courses from the top bar to filter by department, batch year, minor, slot, grading, or class size.' },
+  { target: 'a.nav-docs-link[href="/roadmap.html"]',
+    title: 'Plan your degree with Roadmap',
+    text:  'Map out minors, department, STEM, HASMED and open electives across future semesters. Roadmap checks prerequisites, restrictions and slot clashes automatically and saves to your roll number.' }
 ];
 
 let _tourChecked = false;
@@ -1877,11 +1891,54 @@ async function initSso() {
   } catch (e) { /* leave SSO button hidden if config check fails */ }
 }
 
+let _selectedRecSemester = sessionStorage.getItem('rec_sem') || '2026-spring';
+
+function applyRecSemesterUI() {
+  document.querySelectorAll('.rec-sem-btn').forEach(btn => {
+    const on = btn.dataset.sem === _selectedRecSemester;
+    btn.style.background = on ? 'var(--tp)' : 'transparent';
+    btn.style.color = on ? 'var(--pc)' : 'var(--ts)';
+    btn.style.fontWeight = on ? '600' : '500';
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function setRecSemester(semKey) {
+  if (!semKey || semKey === _selectedRecSemester) return;
+  _selectedRecSemester = semKey;
+  sessionStorage.setItem('rec_sem', semKey);
+  applyRecSemesterUI();
+  loadCoreSlotOptions();
+  const label = semKey === '2026-autumn' ? 'Autumn 2026–27' : 'Spring 2026–27';
+  showToast(`Switched recommender to ${label}. Click Generate to refresh results.`, 'info');
+}
+
+async function initRecSemesters() {
+  try {
+    const res = await fetch(API_BASE + '/api/semesters');
+    if (res.ok) {
+      const cfg = await res.json();
+      const sems = cfg.recommender_semesters || [];
+      if (sems.length && !sems.some(s => s.key === _selectedRecSemester)) {
+        _selectedRecSemester = cfg.default_key || sems[0].key;
+      }
+      const pills = document.getElementById('rec-sem-pills');
+      if (pills && sems.length) {
+        pills.innerHTML = sems.map(s =>
+          `<button type="button" class="rec-sem-btn" data-sem="${s.key}" onclick="setRecSemester('${s.key}')" style="border:0;background:transparent;color:var(--ts);font-family:inherit;font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;cursor:pointer;">${s.label}</button>`
+        ).join('');
+      }
+    }
+  } catch (e) { /* keep defaults */ }
+  applyRecSemesterUI();
+}
+
 /* ── Boot ──────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', function() {
   initSelects();
   applyTheme(localStorage.getItem('cr-theme') === 'dark');
   initStars();
+  initRecSemesters();
   if (!handleSsoCallbackHash()) {
     restoreSession();
   }

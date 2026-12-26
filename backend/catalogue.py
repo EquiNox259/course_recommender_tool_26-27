@@ -7,13 +7,19 @@ student_statuses() -> per-course eligibility labels for one signed-in student, f
 Uses no people-score data.
 """
 import ast
+import os
 import re
+import threading
 from collections import defaultdict
 
 import pandas as pd
 
 import eligibility.rules as rules
-from config import SEMESTER, ACADEMIC_YEAR_START, PREREG_MODE, RUNNING_COURSES_PATH, MINOR_COURSES_PATH, GRADES_SOURCES
+from config import (
+    DATASET_DIR, MINOR_COURSES_PATH, DEFAULT_SEMESTER_KEY,
+    SEMESTER_REGISTRY, resolve_semester_key, list_semesters,
+    PREREG_MODE as _CONFIG_PREREG_MODE,
+)
 from departments import DEPT_ABBREVS, DEPARTMENT_TO_CODE, DEPT_CODE_TO_NAME, canonical_department
 
 # Prefix -> department name, only where the repo already names it (LLM prompt and department tables).
@@ -203,84 +209,92 @@ def _load_minor_basket():
     return {cid: sorted(branches) for cid, branches in basket.items()}
 
 
-def _build():
-    df = pd.read_csv(RUNNING_COURSES_PATH).fillna('')
-    minor_basket_map = _load_minor_basket()
-    batch_years = [str(ACADEMIC_YEAR_START - k) for k in range(1, 5)]
+def _build(sem_key):
+    key = resolve_semester_key(sem_key)
+    sc = SEMESTER_REGISTRY[key]
+    sem_name = sc['semester']
+    ay_start = sc['academic_year_start']
+    prereg_on = bool(_CONFIG_PREREG_MODE and sc.get('prereg'))
+    courses_path = os.path.join(DATASET_DIR, sc['courses'])
 
-    first_row = {}   # course id -> its first regular row (its first minor row if it has no regular one)
-    rows_by_course = defaultdict(list)
-    for _, r in df.iterrows():
-        cid = str(r['Course Code']).replace(' ', '').upper().strip()
-        if not cid or not _VALID_CODE_RE.match(cid):
-            continue
-        rows_by_course[cid].append(r)
-        is_minor = str(r.get('Division', '')).strip() == 'M'
-        if cid not in first_row or (first_row[cid][1] and not is_minor):
-            first_row[cid] = (r, is_minor)
-    first_row = {cid: r for cid, (r, _) in first_row.items()}
+    with rules.use_semester(key):
+        df = rules.normalize_running_df(courses_path).fillna('')
+        minor_basket_map = _load_minor_basket()
+        batch_years = [str(ay_start - k) for k in range(1, 5)]
 
-    courses, prefix_counts, slot_counts, descriptions = [], defaultdict(int), defaultdict(int), {}
-    only_dept_counts, minor_branch_counts = defaultdict(int), defaultdict(int)
-    for cid, divs in rules.course_divisions.items():
-        row = first_row.get(cid)
-        if row is None:
-            continue
-        prefix = re.match(r'[A-Z]+', cid).group(0) if re.match(r'[A-Z]+', cid) else ''
-        sheet_rows = rows_by_course.get(cid, [])
-        divisions = []
-        for d in divs:
-            divisions.append({
-                "label":       d['label'],
-                "minor":       d['is_minor'],
-                "slot":        d['slot_num'] or '',
-                "time":        _slot_time(d['slot_num']),
-                "instructors": _instructors(d['instructor']),
+        first_row = {}   # course id -> its first regular row (its first minor row if it has no regular one)
+        rows_by_course = defaultdict(list)
+        for _, r in df.iterrows():
+            cid = str(r['Course Code']).replace(' ', '').upper().strip()
+            if not cid or not _VALID_CODE_RE.match(cid):
+                continue
+            rows_by_course[cid].append(r)
+            is_minor = str(r.get('Division', '')).strip() == 'M'
+            if cid not in first_row or (first_row[cid][1] and not is_minor):
+                first_row[cid] = (r, is_minor)
+        first_row = {cid: r for cid, (r, _) in first_row.items()}
+
+        courses, prefix_counts, slot_counts, descriptions = [], defaultdict(int), defaultdict(int), {}
+        only_dept_counts, minor_branch_counts = defaultdict(int), defaultdict(int)
+        for cid, divs in rules.course_divisions.items():
+            row = first_row.get(cid)
+            if row is None:
+                continue
+            prefix = re.match(r'[A-Z]+', cid).group(0) if re.match(r'[A-Z]+', cid) else ''
+            sheet_rows = rows_by_course.get(cid, [])
+            divisions = []
+            for d in divs:
+                divisions.append({
+                    "label":       d['label'],
+                    "minor":       d['is_minor'],
+                    "slot":        d['slot_num'] or '',
+                    "time":        _slot_time(d['slot_num']),
+                    "instructors": _instructors(d['instructor']),
+                })
+            open_years, only_depts = _course_audience(sheet_rows, batch_years)
+            for dp in only_depts:
+                only_dept_counts[dp] += 1
+            minor_m = any(d['is_minor'] for d in divs)
+            minor_branches = list(minor_basket_map.get(cid, []))
+            minor_basket = bool(minor_branches)
+            if minor_m:
+                own_dept = DEPT_CODE_TO_NAME.get(prefix)
+                if own_dept and own_dept not in minor_branches:
+                    minor_branches = sorted(set(minor_branches) | {own_dept})
+            for mb in minor_branches:
+                minor_branch_counts[mb] += 1
+
+            slot_groups = sorted({_slot_group(d['slot_num']) for d in divs})
+            for s in slot_groups:
+                slot_counts[s] += 1
+            prefix_counts[prefix] += 1
+            terms = _terms(cid)
+            latest = terms[-1] if terms else None
+            desc = str(row.get('Description', '')).strip()
+            descriptions[cid] = desc[:1500] + ('…' if len(desc) > 1500 else '')
+            courses.append({
+                "id":             cid,
+                "code":           str(row['Course Code']).strip(),
+                "name":           rules._course_name_map.get(cid) or str(row.get('Course Name', '')).strip(),
+                "dept":           prefix,
+                "credits":        rules.course_meta.get(cid, {}).get('credits', 0),
+                "type":           _clean_course_type(row.get('Course Type', '')),
+                "category":       str(row.get('Course Category', '')).strip().rstrip('.'),
+                "level":          _level(cid),
+                "divisions":      divisions,
+                "slots":          slot_groups,
+                "minor":          bool(minor_m or minor_basket),
+                "minor_m":        minor_m,
+                "minor_basket":   minor_basket,
+                "minor_branches": minor_branches,
+                "open_years":     open_years,
+                "only_depts":     only_depts,
+                "terms":          terms,
+                "aa_ab":          latest['aa_ab'] if latest else None,
+                "size":           latest['total'] if latest else None,
+                "hd":             bool(prereg_on and cid in rules.high_demand_codes),
             })
-        open_years, only_depts = _course_audience(sheet_rows, batch_years)
-        for dp in only_depts:
-            only_dept_counts[dp] += 1
-        minor_m = any(d['is_minor'] for d in divs)
-        minor_branches = list(minor_basket_map.get(cid, []))
-        minor_basket = bool(minor_branches)
-        if minor_m:
-            own_dept = DEPT_CODE_TO_NAME.get(prefix)
-            if own_dept and own_dept not in minor_branches:
-                minor_branches = sorted(set(minor_branches) | {own_dept})
-        for mb in minor_branches:
-            minor_branch_counts[mb] += 1
-
-        slot_groups = sorted({_slot_group(d['slot_num']) for d in divs})
-        for s in slot_groups:
-            slot_counts[s] += 1
-        prefix_counts[prefix] += 1
-        terms = _terms(cid)
-        latest = terms[-1] if terms else None
-        desc = str(row.get('Description', '')).strip()
-        descriptions[cid] = desc[:1500] + ('…' if len(desc) > 1500 else '')
-        courses.append({
-            "id":             cid,
-            "code":           str(row['Course Code']).strip(),
-            "name":           rules._course_name_map.get(cid) or str(row.get('Course Name', '')).strip(),
-            "dept":           prefix,
-            "credits":        rules.course_meta.get(cid, {}).get('credits', 0),
-            "type":           _clean_course_type(row.get('Course Type', '')),
-            "category":       str(row.get('Course Category', '')).strip().rstrip('.'),
-            "level":          _level(cid),
-            "divisions":      divisions,
-            "slots":          slot_groups,
-            "minor":          bool(minor_m or minor_basket),
-            "minor_m":        minor_m,
-            "minor_basket":   minor_basket,
-            "minor_branches": minor_branches,
-            "open_years":     open_years,
-            "only_depts":     only_depts,
-            "terms":          terms,
-            "aa_ab":          latest['aa_ab'] if latest else None,
-            "size":           latest['total'] if latest else None,
-            "hd":             bool(PREREG_MODE and cid in rules.high_demand_codes),
-        })
-    courses.sort(key=lambda c: c['id'])
+        courses.sort(key=lambda c: c['id'])
 
     slot_info = []
     for s in [str(i) for i in range(1, 13)] + ['X', 'L', '']:
@@ -298,73 +312,81 @@ def _build():
     minor_branch_list = [{"name": b, "count": n}
                          for b, n in sorted(minor_branch_counts.items(), key=lambda kv: (-kv[1], kv[0]))]
     return descriptions, {
-        "semester":       SEMESTER,
-        "year":           f"{ACADEMIC_YEAR_START}–{(ACADEMIC_YEAR_START + 1) % 100:02d}",
+        "sem_key":        key,
+        "label":          sc['label'],
+        "is_archive":     bool(sc['is_archive']),
+        "semester":       sem_name,
+        "year":           f"{ay_start}–{(ay_start + 1) % 100:02d}",
         "batch_years":    batch_years,
+        "semesters":      list_semesters(require_faiss=False),
         "courses":        courses,
         "departments":    depts,
         "only_depts":     only_dept_list,
         "minor_branches": minor_branch_list,
         "slots":          slot_info,
-        "grade_terms":    [label for label, _ in GRADES_SOURCES],
+        "grade_terms":    [label for label, _ in sc.get('grades', [])],
     }
 
 
-_built = None
+_built_by_sem = {}
+_built_lock = threading.Lock()
 
 
-def _cached():
-    """The catalogue comes from data loaded at startup, so it is computed once and reused."""
-    global _built
-    if _built is None:
-        _built = _build()
-    return _built
+def _cached(sem_key=None):
+    """Per-semester catalogue cache computed once per semester and reused."""
+    key = resolve_semester_key(sem_key)
+    with _built_lock:
+        if key not in _built_by_sem:
+            _built_by_sem[key] = _build(key)
+        return _built_by_sem[key]
 
 
-def build_catalogue():
+def build_catalogue(sem_key=None):
     """Course list without descriptions (small, loaded first)."""
-    return _cached()[1]
+    return _cached(sem_key)[1]
 
 
-def course_descriptions():
+def course_descriptions(sem_key=None):
     """Course id -> description, loaded by the page after the list."""
-    return _cached()[0]
+    return _cached(sem_key)[0]
 
 
-def student_statuses(degree, year, department, history):
+def student_statuses(degree, year, department, history, sem_key=None):
     """
     course id -> [status, reason] for one student, using the eligibility engine:
       ok (eligible), consent (instructor consent / conditions), clash (slot clash with a core course),
       no (not eligible), done (already taken), core (core course of the branch),
       closed (not open to this student). Courses the engine skips for other reasons are left out.
     """
-    ids = [c['id'] for c in build_catalogue()['courses']]
+    key = resolve_semester_key(sem_key)
+    ids = [c['id'] for c in build_catalogue(key)['courses']]
     desired = [{"code": cid, "raw_rrf": 0.0, "raw_ps": 0.0, "raw_ts": 0.0} for cid in ids]
-    out = rules.recommender(student_id="", Degree=degree, year=year, department=department,
-                            desired_courses=desired, manual_course_history=list(history or []))
-    status = {}
-    for c in out.get('eligible', []):
-        status[c['code']] = ['ok', '']
-    for c in out.get('i_a_r', []):
-        status[c['code']] = ['consent', c.get('reason') or '']
-    for c in out.get('t_s_c', []):
-        status[c['code']] = ['clash', 'Slot clash with ' + ', '.join(c.get('clashing_with') or [])]
-    for c in out.get('rejected', []):
-        status[c['code']] = ['no', c.get('reason') or '']
+    with rules.use_semester(key):
+        out = rules.recommender(student_id="", Degree=degree, year=year, department=department,
+                                desired_courses=desired, manual_course_history=list(history or []))
+        status = {}
+        for c in out.get('eligible', []):
+            status[c['code']] = ['ok', '']
+        for c in out.get('i_a_r', []):
+            status[c['code']] = ['consent', c.get('reason') or '']
+        for c in out.get('t_s_c', []):
+            status[c['code']] = ['clash', 'Slot clash with ' + ', '.join(c.get('clashing_with') or [])]
+        for c in out.get('rejected', []):
+            status[c['code']] = ['no', c.get('reason') or '']
 
-    taken = {rules.norm_code(h) for h in (history or [])}
-    core = {rules.norm_code(str(r['Course Code']))
-            for _, r in rules.df_core[(rules.df_core['Branch'] == department) &
-                                      (rules.df_core['Degree'] == degree)].iterrows()}
-    for cid in ids:
-        if cid in status:
-            continue
-        if cid in taken:
-            status[cid] = ['done', 'Already completed']
-        elif cid in core:
-            status[cid] = ['core', 'Core course for your branch']
-        else:
-            r = rules.check_restriction(degree, year, department, cid)
-            if r not in ('Valid', 'Restricted') and 'year students' not in r:
-                status[cid] = ['closed', r]
+        taken = {rules.norm_code(h) for h in (history or [])}
+        core = {rules.norm_code(str(r['Course Code']))
+                for _, r in rules.df_core[(rules.df_core['Branch'] == department) &
+                                          (rules.df_core['Degree'] == degree)].iterrows()}
+        for cid in ids:
+            if cid in status:
+                continue
+            if cid in taken:
+                status[cid] = ['done', 'Already completed']
+            elif cid in core:
+                status[cid] = ['core', 'Core course for your branch']
+            else:
+                r = rules.check_restriction(degree, year, department, cid)
+                if r not in ('Valid', 'Restricted') and 'year students' not in r:
+                    status[cid] = ['closed', r]
     return status

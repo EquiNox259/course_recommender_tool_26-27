@@ -2,15 +2,21 @@ import os
 import json
 import pickle
 import traceback
+from contextlib import contextmanager
 import numpy as np
 import pandas as pd
 import faiss
 import re
 from sentence_transformers import SentenceTransformer
 from model.people_score import clean_student_course_string
-from config import MODEL_ASSETS_DIR, MODEL_DATA_DIR, RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT, CORE_COURSES_PATH, MINOR_COURSES_PATH, SEMESTER, year_of_study
+from config import (
+    MODEL_ASSETS_DIR, MODEL_DATA_DIR, RUNNING_COURSES_PATH, RUNNING_COURSES_PATH_ALT,
+    CORE_COURSES_PATH, MINOR_COURSES_PATH, SEMESTER, year_of_study,
+    DEFAULT_SEMESTER_KEY, SEMESTER_REGISTRY, resolve_semester_key,
+)
 from model.llm_service import LLMService
 from departments import resolve_department_prefixes, resolve_minor_branches, DEPT_CODE_TO_NAME, LEGACY_DEPT_NAMES, canonical_department
+import eligibility.rules as _rules
 import time
 
 
@@ -897,9 +903,12 @@ def build_candidate_pool(student_history=None,
 
 
 def is_sophomore(year):
-    """True for the batch in its 2nd year this academic year (2025 in 2026-27): it has little
+    """True for the batch in its 2nd year in the active academic year: it has little
     history, so it is scored by department popularity."""
-    return year_of_study(year) == 2
+    try:
+        return (_rules.ACADEMIC_YEAR_START - int(year) + 1) == 2
+    except (TypeError, ValueError):
+        return year_of_study(year) == 2
 
 
 def calculate_people_score(
@@ -1908,3 +1917,66 @@ def _get_candidate_courses_impl(query, student_history=None, top_k=40, w_rrf=0.0
                 parse_minor_remark(requested_minor_remarks.get(code, ""), student_history, department))
             })
         return _apply_pins(fallback_output), True, "", is_minor_query, requested_minor_types
+
+
+# ── Multi-semester FAISS switcher (Autumn / Spring 2026-27) ───────────────
+_REC_SEM_KEYS = ('index', 'df_courses', 'description_lookup', '_INSTR_CATALOGUE', '_INSTR_RESOLVE_CACHE', 'SEMESTER', 'semester')
+
+
+def _snapshot_rec_state():
+    g = globals()
+    return {k: g[k] for k in _REC_SEM_KEYS}
+
+
+def _apply_rec_state(state):
+    g = globals()
+    for k in _REC_SEM_KEYS:
+        g[k] = state[k]
+
+
+def _load_rec_state(sem_key):
+    key = resolve_semester_key(sem_key, require_faiss=True)
+    sc = SEMESTER_REGISTRY[key]
+    faiss_path = os.path.join(MODEL_DATA_DIR, sc['faiss'])
+    meta_path = os.path.join(MODEL_DATA_DIR, sc['faiss_meta'])
+    s_index = faiss.read_index(faiss_path)
+    s_df = pd.read_csv(meta_path)
+    s_df.columns = s_df.columns.str.replace(r'^\ufeff', '', regex=True).str.strip()
+    s_df.rename(columns=column_mapping, inplace=True)
+    s_df["Department"] = s_df["Course Code"].apply(extract_department)
+    s_df["Course Code"] = s_df["Course Code"].astype(str).str.strip().str.upper()
+    s_desc = s_df.set_index("Course Code")["Description"].fillna("").to_dict()
+    return {
+        'index': s_index,
+        'df_courses': s_df,
+        'description_lookup': s_desc,
+        '_INSTR_CATALOGUE': {},
+        '_INSTR_RESOLVE_CACHE': {},
+        'SEMESTER': sc['semester'],
+        'semester': sc['semester'].lower(),
+    }
+
+
+_ACTIVE_REC_SEM_KEY = resolve_semester_key(DEFAULT_SEMESTER_KEY, require_faiss=True)
+_REC_STATES = {_ACTIVE_REC_SEM_KEY: _snapshot_rec_state()}
+
+
+@contextmanager
+def use_semester(sem_key=None):
+    """Thread-safe switcher for both rules.py and recommender.py FAISS/metadata state."""
+    global _ACTIVE_REC_SEM_KEY
+    key = resolve_semester_key(sem_key, require_faiss=True)
+    with _rules._SEMESTER_LOCK:
+        prev_key = _ACTIVE_REC_SEM_KEY
+        if key not in _REC_STATES:
+            _REC_STATES[key] = _load_rec_state(key)
+        if key != prev_key:
+            _apply_rec_state(_REC_STATES[key])
+            _ACTIVE_REC_SEM_KEY = key
+        with _rules.use_semester(key):
+            try:
+                yield key
+            finally:
+                if _ACTIVE_REC_SEM_KEY != prev_key:
+                    _apply_rec_state(_REC_STATES[prev_key])
+                    _ACTIVE_REC_SEM_KEY = prev_key
