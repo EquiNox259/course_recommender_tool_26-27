@@ -37,6 +37,7 @@ gsheets_service_account.json
 backend/dataset/violations_local.json
 backend/dataset/usage_local.json
 backend/dataset/onboarding_local.json
+backend/dataset/roadmaps_local.json
 
 # Local virtual environments, logs and OS/editor clutter
 venv/
@@ -53,3 +54,4 @@ checkpoints/
 # Backup Versions
 _pre_spring_backup_2026-12-14
 _pre_branch_merge_backup_2026-12-20
+_pre_*/

@@ -1,0 +1,254 @@
+{
+  "Aerospace Engineering": {
+    "short": "AE",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": ["AE153"],
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "AE 153 is compulsory." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["AE 153 is compulsory for the Aerospace Engineering minor."]
+  },
+  "Biosciences and Bioengineering": {
+    "short": "BSBE",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "Select courses from the BSBE minor basket." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": []
+  },
+  "Centre for Machine Intelligence and Data Science": {
+    "short": "CMInDS",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": ["DS203"],
+    "compulsory_exempt_depts": ["Computer Science and Engineering"],
+    "compulsory_exempt_if_taken": ["CS251", "CS335", "CS699"],
+    "baskets": [
+      { "name": "Minor Soft Core 1", "types": ["Minor Soft Core 1"], "min_count": 1, "max_count": null, "note": "DS 203 is mandatory for non-CS students; CS students with CS 251/335/699 are exempted." },
+      { "name": "Minor Soft Core 2", "types": ["Minor Soft Core 2"], "min_count": 1, "max_count": null, "note": "DS 303 must be preferred; take another Soft Core 2 course only if unable to register for DS 303." },
+      { "name": "Electives", "types": ["Elective"], "min_count": 3, "max_count": null, "note": "CS students must complete 4 to 5 elective courses from this group." }
+    ],
+    "mutual_exclusions": [["DS303", "CS419"]],
+    "no_double_count": true,
+    "notes": [
+      "DS 203 is a hard requirement for all non-CS students. CS students with CS 251, CS 335, or CS 699 are exempted and take one additional CMInDS elective.",
+      "DS 303 must be preferred in Soft Core 2.",
+      "If CS 419 is taken towards CS Minor, it cannot be counted towards CMInDS Minor."
+    ]
+  },
+  "Centre for Systems and Control": {
+    "short": "SysCon",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Core", "types": ["Minor Core"], "min_count": 2, "max_count": null, "note": "Any 2 Minor Core courses." },
+      { "name": "Electives", "types": ["Elective"], "min_count": 3, "max_count": null, "note": "Any 3 Electives." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["Any 2 Minor Core courses and any 3 Electives."]
+  },
+  "Centre of Studies in Resources Engineering": {
+    "short": "GNR",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "prereq_gate": {
+      "required_any": ["GNR401", "GNR402"],
+      "exempt": ["GNR401", "GNR402", "GNR410", "GNR412"],
+      "message": "Complete GNR 401 and/or GNR 402 before taking other GNR courses (except GNR 410 & GNR 412)."
+    },
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "GNR 401 and/or 402 required before other GNR courses (except GNR 410 & 412)." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["Completion of GNR 401 and/or GNR 402 is prerequisite to take other GNR courses except GNR 410 & GNR 412."]
+  },
+  "Chemistry": {
+    "short": "CH",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Basket 1", "types": ["Minor Basket 1"], "min_count": 3, "max_count": null, "note": "3 courses from Minor Basket 1 have to be taken." },
+      { "name": "Minor Basket 2", "types": ["Minor Basket 2"], "min_count": 2, "max_count": null, "note": "2 courses from Minor Basket 2 have to be taken." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["3 courses from Minor Basket 1 and 2 courses from Minor Basket 2."]
+  },
+  "Computer Science and Engineering": {
+    "short": "CSE",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Core / Listed", "types": ["Minor"], "min_count": 4, "max_count": null, "note": "At least 4 courses from the CS Minor list." },
+      { "name": "Electives", "types": ["Elective"], "min_count": 0, "max_count": 1, "note": "Only 1 Elective (4XX or above) is allowed for the CS minor tag." }
+    ],
+    "mutual_exclusions": [["DS303", "CS419"]],
+    "no_double_count": true,
+    "notes": [
+      "Only 1 Elective is allowed for the minor tag (must be 4XX and above, including R&D/BTP CS 485, CS 490).",
+      "If DS 303 (M) is completed, CS 419 (M) is disallowed."
+    ]
+  },
+  "Desai Sethi School of Entrepreneurship": {
+    "short": "DSSE / ENT",
+    "min_credits": 24,
+    "max_credits": 30,
+    "min_courses": 4,
+    "compulsory": [],
+    "requires_form_consent": true,
+    "baskets": [
+      { "name": "ENT Minor Basket", "types": ["Minor Basket"], "min_count": 0, "max_count": null, "max_credits": 6, "note": "Max 6 credits from the ENT Minor Basket." },
+      { "name": "ENT Electives", "types": ["Elective"], "min_count": 0, "max_count": null, "note": "Google-Form based instructor approval after ASC pre-registration." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": [
+      "Min 24 credits and Max 30 credits from ENT courses.",
+      "Max 6 credits from the ENT Minor Basket.",
+      "Google-Form based Instructor Approval required after ASC pre-registration."
+    ]
+  },
+  "Economics": {
+    "short": "EC",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "Select 5 courses from the Economics minor list." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": []
+  },
+  "Electrical Engineering": {
+    "short": "EE",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "Select 5 courses from the EE minor list." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": []
+  },
+  "Industrial Engineering and Operations Research": {
+    "short": "IEOR",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Elective Basket 1", "types": ["Elective Basket 1"], "min_count": 2, "max_count": null, "note": "At least 2 courses must be taken from Basket 1." },
+      { "name": "Elective Basket 2", "types": ["Elective Basket 2"], "min_count": 0, "max_count": 3, "note": "At most 3 courses can be taken from Basket 2." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["At least 2 courses from Elective Basket 1 and at most 3 courses from Elective Basket 2."]
+  },
+  "Mathematics": {
+    "short": "MA",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "Select courses from the Mathematics minor list." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": []
+  },
+  "Mechanical Engineering": {
+    "short": "ME",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "Select courses from the Mechanical Engineering minor list." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": []
+  },
+  "Metallurgical Engineering and Materials Science": {
+    "short": "MEMS",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "compulsory_types": ["Minor Core"],
+    "baskets": [
+      { "name": "Minor Core", "types": ["Minor Core"], "min_count": 1, "max_count": null, "note": "Compulsory core course." },
+      { "name": "Elective 1", "types": ["Elective 1"], "min_count": 2, "max_count": null, "note": "Any two Elective 1 courses are compulsory." },
+      { "name": "Elective 2", "types": ["Elective 2"], "min_count": 2, "max_count": null, "note": "Any two courses MM 3xx level onwards." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["Minor Core is compulsory; any two Elective 1 courses and any two Elective 2 courses (MM 3xx+)."]
+  },
+  "Physics": {
+    "short": "PH",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "compulsory_types": ["Minor"],
+    "baskets": [
+      { "name": "Minor Core", "types": ["Minor"], "min_count": 3, "max_count": null, "note": "Compulsory Minor courses." },
+      { "name": "Electives", "types": ["Elective"], "min_count": 2, "max_count": null, "note": "Any 2 electives can be taken." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["Compulsory Minor courses plus any 2 electives."]
+  },
+  "Robotics": {
+    "short": "Robotics",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Electives", "types": ["Elective"], "min_count": 5, "max_count": null, "note": "Watch mutual exclusion groups below." }
+    ],
+    "mutual_exclusions": [["EE309", "ME311"], ["AE308", "EE302", "ME779"], ["CS684", "EE712"]],
+    "no_double_count": true,
+    "notes": [
+      "Either EE 309 or ME 311 can be taken, not both.",
+      "Only 1 out of AE 308, EE 302, and ME 779 can be taken.",
+      "Either CS 684 or EE 712 can be taken, not both."
+    ]
+  },
+  "Shailesh J. Mehta School of Management": {
+    "short": "SJMSOM",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "Select from SJMSOM minor courses (at least 2 electives where applicable)." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["Any 2 electives can be taken."]
+  },
+  "Statistics": {
+    "short": "SI",
+    "min_credits": 30,
+    "min_courses": 5,
+    "compulsory": [],
+    "baskets": [
+      { "name": "Minor Courses", "types": ["Minor"], "min_count": 5, "max_count": null, "note": "Select from Statistics minor courses." }
+    ],
+    "mutual_exclusions": [],
+    "no_double_count": true,
+    "notes": ["Any 2 electives can be taken."]
+  }
+}

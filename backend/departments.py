@@ -191,6 +191,20 @@ MINOR_BRANCH_ALIASES: dict[str, list[str]] = {
     "Electrical Engineering": [
         "ee", "elec", "electrical", "electrical engineering",
     ],
+    "Energy Science and Engineering": [
+        "en", "dese", "energy", "energy science", "energy engineering", "energy science and engineering",
+    ],
+    "Koita Centre for Digital Health": [
+        "dh", "kcdh", "digital health", "healthcare informatics", "centre for digital health",
+        "koita centre for digital health",
+    ],
+    "Motilal Oswal Centre for Capital Markets": [
+        "cp", "moccm", "financial markets", "finance", "capital markets", "centre for capital markets",
+        "motilal oswal centre for capital markets",
+    ],
+    "Nuclear Engineering": [
+        "nuclear", "nuclear engineering",
+    ],
     "Industrial Engineering and Operations Research": [
         "ie", "ieor", "industrial engineering", "operations research",
         "industrial engineering and operations research",

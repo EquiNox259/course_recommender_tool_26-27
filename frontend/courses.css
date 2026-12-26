@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════
-   Browse Courses page — builds on style.css (theme variables, navbar,
+   Browse Courses page - builds on style.css (theme variables, navbar,
    hero, fonts). Everything here is prefixed cx-.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -646,4 +646,64 @@ a.cx-btn.cx-btn-ghost:hover, .cx-btn.cx-btn-ghost:hover {
 /* Touch screens: no hover lift */
 @media (hover: none) {
   .cx-card:hover { transform: none; box-shadow: var(--sh); border-color: var(--bc); }
+}
+
+/* ── 4-Semester selector bar (Browse Courses only) ───────────────── */
+.cx-sem-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid var(--bc);
+  background: var(--pc);
+  box-shadow: var(--sh);
+}
+.cx-sem-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ts);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background .16s var(--cx-ease), color .16s var(--cx-ease);
+  white-space: nowrap;
+}
+.cx-sem-btn:hover { color: var(--tp); background: var(--hov, rgba(128,128,128,.08)); }
+.cx-sem-btn.is-on {
+  background: var(--tp);
+  color: var(--pc);
+  font-weight: 600;
+}
+.cx-sem-tag {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  opacity: .72;
+  padding: 1px 5px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+}
+.cx-archive-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 999px;
+  color: var(--ts);
+  border: 1px solid var(--bc);
+  background: var(--pc);
+  vertical-align: middle;
 }

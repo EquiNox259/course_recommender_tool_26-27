@@ -1,15 +1,21 @@
+import os
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 import pandas as pd
-import secrets, smtplib, os, ast, re, time
+import secrets, smtplib, ast, re, time
 from email.mime.text import MIMEText
 from flask import Flask, render_template, request, redirect, jsonify, Response
 from flask_cors import CORS
 from model.recommender import get_candidate_courses, is_sophomore
+import model.recommender as rec_mod
 from model.llm_service import LLMService
+import eligibility.rules as rules_mod
 from eligibility.rules import recommender as eligibility_recommender, get_core_courses_for_bucket, get_ambiguous_core_slot_options, parse_minor_remark, check_prereq
 import catalogue
+import roadmap as roadmap_mod
 from departments import canonical_department
 from config import FLASK_SECRET, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, OTP_EXPIRY_SEC, DEV_BYPASS_OTP, FEEDBACK_PATH, GSHEETS_CREDENTIALS_PATH, GSHEETS_SPREADSHEET_NAME, FRONTEND_ORIGIN
-from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC, SEMESTER, year_of_study, MANUAL_ENTRY_ID_PREFIXES
+from config import ACADEMIC_YEAR_START, ALLOW_GUEST, GUEST_SESSION_SEC, SEMESTER, year_of_study, MANUAL_ENTRY_ID_PREFIXES, DEFAULT_SEMESTER_KEY, resolve_semester_key, list_semesters, get_semester_config
 from config import (
     SSO_ENABLED, SSO_CLIENT_ID, SSO_CLIENT_SECRET, SSO_REDIRECT_URI,
     SSO_AUTH_URL, SSO_TOKEN_URL, SSO_USERINFO_URL, SSO_SCOPE,
@@ -417,6 +423,101 @@ def record_tour_seen(student_id, outcome):
                      args=(sid, ONBOARDING_TOUR_VERSION, outcome), daemon=True).start()
     return True
 
+# ── Per-roll-number Roadmap persistence ───────────────────────────────────────
+_local_roadmaps = {}
+_roadmaps_lock = threading.Lock()
+_roadmaps_sync_lock = threading.Lock()
+_roadmaps_sheet = None
+
+
+def _roadmaps_local_path():
+    return os.path.join(DATASET_DIR, "roadmaps_local.json")
+
+
+def _load_roadmaps():
+    loaded = {}
+    if _roadmaps_sheet is None:
+        local_path = _roadmaps_local_path()
+        if os.path.exists(local_path):
+            try:
+                with open(local_path, 'r', encoding='utf-8') as f:
+                    raw = json.load(f)
+                if isinstance(raw, dict):
+                    for sid, val in raw.items():
+                        if isinstance(val, dict):
+                            loaded[str(sid).strip().lower()] = val
+            except Exception as e:
+                print(f"[ERROR] Failed to load local roadmaps file: {e}")
+    else:
+        try:
+            for r in _roadmaps_sheet.get_all_records():
+                sid = str(r.get("Student ID", "")).strip().lower()
+                raw_json = r.get("Roadmap JSON", "")
+                if sid and raw_json:
+                    try:
+                        loaded[sid] = json.loads(raw_json)
+                    except Exception:
+                        pass
+        except Exception as e:
+            print(f"[ERROR] Failed to load roadmaps from Google Sheet: {e}")
+            return
+    with _roadmaps_lock:
+        _local_roadmaps.update(loaded)
+    print(f"[SUCCESS] Loaded {len(loaded)} saved roadmap records.")
+
+
+def _sync_roadmap_to_sheet(student_id, payload, stamp):
+    if _roadmaps_sheet is None:
+        local_path = _roadmaps_local_path()
+        try:
+            with _roadmaps_lock:
+                data = {}
+                if os.path.exists(local_path):
+                    with open(local_path, 'r', encoding='utf-8') as f:
+                        content = f.read().strip()
+                        if content:
+                            data = json.loads(content)
+                data[student_id] = payload
+                with open(local_path, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, indent=2)
+        except Exception as e:
+            print(f"[ERROR] Failed to save roadmap for {student_id} locally: {e}")
+        return
+    try:
+        serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        if len(serialized) > 48000:
+            print(f"[WARNING] Roadmap payload for {student_id} exceeds Google Sheets cell limit ({len(serialized)} chars); kept in memory.")
+            return
+        with _roadmaps_sync_lock:
+            cell = next((c for c in _roadmaps_sheet.findall(student_id, in_column=1)
+                         if str(c.value).strip().lower() == student_id), None)
+            if cell:
+                _roadmaps_sheet.batch_update([{"range": f"B{cell.row}:C{cell.row}", "values": [[serialized, stamp]]}])
+            else:
+                _roadmaps_sheet.append_row([student_id, serialized, stamp])
+    except Exception as e:
+        print(f"[ERROR] Failed to sync roadmap for {student_id} to Google Sheet: {e}")
+
+
+def get_saved_roadmap(student_id):
+    sid = str(student_id or "").strip().lower()
+    if not sid:
+        return None
+    with _roadmaps_lock:
+        val = _local_roadmaps.get(sid)
+        return json.loads(json.dumps(val)) if val is not None else None
+
+
+def save_roadmap(student_id, payload):
+    sid = str(student_id or "").strip().lower()
+    stamp = _datetime.now(_timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    record = {**payload, "updated_at": stamp}
+    with _roadmaps_lock:
+        _local_roadmaps[sid] = record
+    threading.Thread(target=_sync_roadmap_to_sheet, args=(sid, record, stamp), daemon=True).start()
+    return stamp
+
+
 try:
     _gc = gspread.service_account(filename=GSHEETS_CREDENTIALS_PATH)
     _sh = _gc.open(GSHEETS_SPREADSHEET_NAME)
@@ -454,58 +555,138 @@ try:
         print(f"[WARNING] Could not open Onboarding worksheet; tour state kept locally: {e}")
         _onboarding_sheet = None
 
+    try:
+        _roadmaps_sheet = _sh.worksheet("Roadmaps")
+        print(f"[SUCCESS] Connected to Roadmaps worksheet.")
+    except gspread.exceptions.WorksheetNotFound:
+        try:
+            _roadmaps_sheet = _sh.add_worksheet(title="Roadmaps", rows="2000", cols="3")
+            _roadmaps_sheet.append_row(["Student ID", "Roadmap JSON", "Updated At (UTC)"])
+            print(f"[SUCCESS] Created Roadmaps worksheet.")
+        except Exception as e:
+            print(f"[WARNING] Could not create Roadmaps worksheet; roadmaps kept locally: {e}")
+            _roadmaps_sheet = None
+    except Exception as e:
+        print(f"[WARNING] Could not open Roadmaps worksheet; roadmaps kept locally: {e}")
+        _roadmaps_sheet = None
+
     _load_violations_from_sheet()
     _load_usage_from_sheet()
     _load_onboarding()
+    _load_roadmaps()
 except Exception as e:
     print(f"[WARNING] Failed to connect to Google Sheets: {e}")
     _feedback_sheet = None
     _violations_sheet = None
     _usage_sheet = None
     _onboarding_sheet = None
+    _roadmaps_sheet = None
     _load_violations_from_sheet()
     _load_usage_from_sheet()
     _load_onboarding()
+    _load_roadmaps()
+
+
+_TERM_STAMP_RE = re.compile(r'[-_.\s](20\d\d)[-_.\s]([12])(?:[-_.\s]|$)')
+_M_TAG_HIST_RE = re.compile(r'[-_](20\d\d)[-_][12][-_](?:M|Minor)(?:\b|\s|$)', re.I)
+
+
+def _parse_raw_history_items(raw_courses):
+    """Robustly split a Student_data_combined.csv Courses cell into individual entry strings.
+    Handles unescaped apostrophes like \"It's a materials world!\" that break ast.literal_eval."""
+    if raw_courses is None or (isinstance(raw_courses, float) and pd.isna(raw_courses)):
+        return []
+    if not isinstance(raw_courses, str):
+        return [str(raw_courses)]
+    s = raw_courses.strip()
+    if not s:
+        return []
+    if s.startswith('['):
+        try:
+            parsed = ast.literal_eval(s)
+            if isinstance(parsed, (list, tuple)):
+                return [str(x).strip() for x in parsed if str(x).strip()]
+        except Exception:
+            inner = s[1:-1] if s.endswith(']') else s[1:]
+            parts = re.split(r"'\s*,\s*'|\"\s*,\s*\"", inner)
+            return [p.strip().strip("'\"") for p in parts if p.strip().strip("'\"")]
+    return [s]
 
 
 def fetch_automatic_student_history(student_id):
     """
-    Silently look up a student's historical completed courses from the CSV 
+    Silently look up a student's historical completed courses from the CSV
     using their LDAP ID / Email prefix.
     """
     if student_db is None or not student_id:
         return []
-        
-    # Standardize input for better ID matching at the next step
+
     search_term = str(student_id).strip().lower()
-        
-    # Query the dataframe
     record = student_db[student_db["Student ID"].str.lower() == search_term]
-    
+
     if record.empty:
         print(f"[LOOKUP EMPTY] No pre-existing history found for user: {search_term}")
         return []
-        
+
     raw_courses = record.iloc[0]["Courses"]
     if pd.isna(raw_courses):
         return []
-        
-    # Safely parse the python list string format out of the CSV cell
-    try:
-        if isinstance(raw_courses, str) and raw_courses.startswith('['):
-            course_list = ast.literal_eval(raw_courses)
-        else:
-            course_list = [raw_courses]
-    except Exception:
-        course_list = [c.strip("[]'\" ") for c in str(raw_courses).split(',')]
-        
-    # Clean up names to get pure base codes (e.g., "MA 105-2024-1-ALL Calculus" -> "MA 105")
+
+    course_list = _parse_raw_history_items(raw_courses)
     clean_codes = []
     for item in course_list:
         if item:
             clean_codes.extend(parse_history_codes(item))
 
-    return list(set(clean_codes)) # return unique codes
+    return list(set(clean_codes))
+
+
+def fetch_structured_student_history(student_id):
+    """
+    Return per-course structured records for the Roadmap Planner:
+      [{"id": "EE224", "acad_year": 2026, "term_num": 1, "is_m_tag": True}, ...]
+    Merges multiple rows for the same course code (e.g. -ALL and -M), preserving is_m_tag=True
+    and keeping the latest (acad_year, term_num).
+    """
+    if student_db is None or not student_id:
+        return []
+    search_term = str(student_id).strip().lower()
+    record = student_db[student_db["Student ID"].str.lower() == search_term]
+    if record.empty:
+        return []
+    raw_courses = record.iloc[0]["Courses"]
+    if pd.isna(raw_courses):
+        return []
+
+    by_id = {}
+    for item in _parse_raw_history_items(raw_courses):
+        codes = parse_history_codes(item)
+        if not codes:
+            continue
+        tm = _TERM_STAMP_RE.search(item)
+        acad_yr = int(tm.group(1)) if tm else None
+        term_num = int(tm.group(2)) if tm else None
+        is_m = bool(_M_TAG_HIST_RE.search(item))
+        for raw_c in codes:
+            cid = re.sub(r"\s+", "", str(raw_c)).upper()
+            if not cid:
+                continue
+            prev = by_id.get(cid)
+            if prev is None:
+                by_id[cid] = {
+                    "id": cid,
+                    "acad_year": acad_yr,
+                    "term_num": term_num,
+                    "is_m_tag": is_m,
+                }
+            else:
+                if is_m:
+                    prev["is_m_tag"] = True
+                if acad_yr is not None and term_num is not None:
+                    if prev["acad_year"] is None or (acad_yr, term_num) >= (prev["acad_year"], prev["term_num"]):
+                        prev["acad_year"] = acad_yr
+                        prev["term_num"] = term_num
+    return list(by_id.values())
 
 
 _HIST_CODE    = re.compile(r'([A-Z]{2,6})([ _]?)(\d{2,4}[A-Z]?)(?![0-9])')
@@ -571,7 +752,7 @@ def _apply_minor_type_override(course_list, minor_type_map):
     Overrides the displayed division using the authoritative 'Type' column
     from ASC_Minor_Courses.csv, collapsing to a single division (no dropdown).
     If the mandated division isn't offered this semester, the course is
-    DROPPED — different minors may require different divisions (M-tagged
+    DROPPED - different minors may require different divisions (M-tagged
     vs Elective) for the same course, so showing the wrong one would
     misrepresent whether it satisfies THIS minor's requirement.
     """
@@ -580,7 +761,7 @@ def _apply_minor_type_override(course_list, minor_type_map):
         clean_code = c.get("code", "").replace(" ", "").upper()
         minor_type = minor_type_map.get(clean_code, "")
         if not minor_type:
-            filtered.append(c)   # not part of the requested minor basket — leave untouched
+            filtered.append(c)   # not part of the requested minor basket - leave untouched
             continue
 
         divisions = c.get("divisions", [])
@@ -622,9 +803,9 @@ def send_otp(student_id):
     to_email = resolve_student_email(student_id)
     msg = MIMEText(
         f"Hello,\n\nYour OTP for the DAV Course Recommender is:\n\n"
-        f"    {otp}\n\nThis OTP is valid for 10 minutes.\n\n— DAV Team, IIT Bombay"
+        f"    {otp}\n\nThis OTP is valid for 10 minutes.\n\n- DAV Team, IIT Bombay"
     )
-    msg['Subject'] = 'Course Recommender — OTP Verification'
+    msg['Subject'] = 'Course Recommender - OTP Verification'
     msg['From']    = SMTP_USER
     msg['To']      = to_email
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
@@ -658,6 +839,10 @@ def courses_page():
 @app.route("/favourites")
 def favourites_page():
     return _serve_page('favourites.html')
+
+@app.route("/roadmap")
+def roadmap_page():
+    return _serve_page('roadmap.html')
 
 @app.route("/about")
 def about():
@@ -722,7 +907,7 @@ def api_send_otp():
            return jsonify({"error": "This tool currently supports Undergraduate students only."}), 403
 
         if DEV_BYPASS_OTP:
-            # Skip email entirely — mark session as verified immediately
+            # Skip email entirely - mark session as verified immediately
             
             # Return same shape as verify-otp so the frontend can pre-fill fields
             default_degree = derive_degree(student_id)
@@ -949,6 +1134,15 @@ def api_guest():
     })
 
 
+@app.route("/api/semesters", methods=["GET"])
+def api_semesters():
+    return jsonify({
+        "default_key": DEFAULT_SEMESTER_KEY,
+        "catalogue_semesters": list_semesters(require_faiss=False),
+        "recommender_semesters": list_semesters(require_faiss=True),
+    })
+
+
 @app.route("/api/core-slot-options", methods=["POST", "OPTIONS"])
 @require_auth_or_guest
 def api_core_slot_options():
@@ -957,11 +1151,13 @@ def api_core_slot_options():
     degree     = data.get("degree", "")
     year       = data.get("year", "")
     department = canonical_department(data.get("department", ""))
+    sem_key    = resolve_semester_key(data.get("semester"), require_faiss=True)
     if not degree or not year or not department:
         return jsonify({"courses": []})
     automated_history = [] if request.is_guest else (fetch_automatic_student_history(student_id) or [])
-    courses = get_ambiguous_core_slot_options(degree, department, year, course_hist=automated_history)
-    return jsonify({"courses": courses})
+    with rules_mod.use_semester(sem_key):
+        courses = get_ambiguous_core_slot_options(degree, department, year, course_hist=automated_history)
+    return jsonify({"courses": courses, "semester": sem_key})
 
 
 @app.route("/api/recommend", methods=["POST", "OPTIONS"])
@@ -985,6 +1181,8 @@ def api_recommend():
     year       = data.get("year", "")
     department = canonical_department(data.get("department", ""))
     interest   = data.get("interest", "")
+    sem_key    = resolve_semester_key(data.get("semester"), require_faiss=True)
+    sem_cfg    = get_semester_config(sem_key)
 
     if not degree or not year or not department:
         return jsonify({"error": "Please select the Department."}), 400
@@ -1069,54 +1267,58 @@ def api_recommend():
     is_valid = True
     is_minor_query = False
     minor_type_map = {}
-    try:
-        desired_courses, is_valid, reject_reason, is_minor_query, minor_type_map = get_candidate_courses(
-            query=interest,
-            student_history=full_history,
-            top_k=60,                
-            w_rrf=w_rrf,
-            w_ps=w_ps,
-            degree=degree,
+    core_slot_choices = data.get("core_slot_choices") or None
+    with rec_mod.use_semester(sem_key):
+        try:
+            desired_courses, is_valid, reject_reason, is_minor_query, minor_type_map = get_candidate_courses(
+                query=interest,
+                student_history=full_history,
+                top_k=60,
+                w_rrf=w_rrf,
+                w_ps=w_ps,
+                degree=degree,
+                year=year,
+                department=department,
+                processed_query=_processed
+            )
+        except Exception as api_err:
+            print(f"[OFFLINE FALLBACK] Token exhaustion detected. Trace: {api_err}")
+        if is_valid == False:
+            count, banned = (0, False) if is_guest else record_violation(student_id)
+            return jsonify({
+                "eligible":           [],
+                "i_a_r":              [],
+                "t_s_c":              [],
+                "rejected":           [],
+                "course_history":     [],
+                "w_ps":               0,
+                "w_rrf":              0,
+                "query_fallback":     query_fallback,
+                "need_manual_history": False,
+                "is_valid" : False,
+                "reject_reason": reject_reason,
+                "violation_warning": True if count == 3 else False,
+                "violation_count": count,
+                "is_banned": banned,
+                "semester": sem_key,
+                "semester_label": sem_cfg["label"],
+            })
+
+        # --- 4. ELIGIBILITY GATEWAY & SCORING ---
+        output = eligibility_recommender(
+            student_id=student_id,
+            Degree=degree,
             year=year,
             department=department,
-            processed_query=_processed
+            desired_courses=desired_courses,
+            manual_course_history=full_history,
+            w_rrf=w_rrf,
+            w_ps=w_ps,
+            prefer_minor_division = is_minor_query,
+            core_slot_choices=core_slot_choices,
+            history_known=not is_guest,
         )
-    except Exception as api_err:
-        print(f"[OFFLINE FALLBACK] Token exhaustion detected. Trace: {api_err}")
-    if is_valid == False:
-        count, banned = (0, False) if is_guest else record_violation(student_id)
-        return jsonify({
-            "eligible":           [],
-            "i_a_r":              [],
-            "t_s_c":              [],
-            "rejected":           [],
-            "course_history":     [],
-            "w_ps":               0,
-            "w_rrf":              0,
-            "query_fallback":     query_fallback,
-            "need_manual_history": False,
-            "is_valid" : False,
-            "reject_reason": reject_reason,
-            "violation_warning": True if count == 3 else False,
-            "violation_count": count,
-            "is_banned": banned
-        })
-
-    # --- 4. ELIGIBILITY GATEWAY & SCORING ---
-    core_slot_choices = data.get("core_slot_choices") or None
-    output = eligibility_recommender(
-        student_id=student_id,
-        Degree=degree,
-        year=year,
-        department=department,
-        desired_courses=desired_courses,
-        manual_course_history=full_history,
-        w_rrf=w_rrf,
-        w_ps=w_ps,
-        prefer_minor_division = is_minor_query,
-        core_slot_choices=core_slot_choices,
-        history_known=not is_guest,
-    )
+        pop_mode = is_sophomore(year)
 
     # --- 5. COMPILING DATA OUTPUT ARRAYS ---
     if "need_manual_history" in output:
@@ -1134,11 +1336,14 @@ def api_recommend():
         t_s_c    = _apply_minor_type_override(t_s_c, minor_type_map)
         rejected = _apply_minor_type_override(rejected, minor_type_map)
     if is_guest:
-        for lst in (eligible, i_a_r, t_s_c, rejected):
-            _annotate_for_guest(lst, degree, department)
+        with rules_mod.use_semester(sem_key):
+            for lst in (eligible, i_a_r, t_s_c, rejected):
+                _annotate_for_guest(lst, degree, department)
 
     return jsonify({
         "guest":              is_guest,
+        "semester":           sem_key,
+        "semester_label":     sem_cfg["label"],
         "eligible":           eligible,
         "i_a_r":              i_a_r,
         "t_s_c":              t_s_c,
@@ -1152,7 +1357,7 @@ def api_recommend():
         "reject_reason": "",
         "is_minor_mode": is_minor_query,
         "minor_type_map": minor_type_map,
-        "popularity_mode": is_sophomore(year),   # people score is department popularity, not co-enrolment
+        "popularity_mode": pop_mode,   # people score is department popularity, not co-enrolment
     })
 
 
@@ -1168,6 +1373,7 @@ def api_recheck_clashes():
     is_minor_mode  = bool(data.get("is_minor_mode", False))
     minor_type_map = data.get("minor_type_map") or {}
     core_slot_choices = data.get("core_slot_choices") or None
+    sem_key        = resolve_semester_key(data.get("semester"), require_faiss=True)
 
     if not degree or not year or not department or not courses:
         return jsonify({"eligible": [], "i_a_r": [], "t_s_c": [], "rejected": [], "is_valid": True})
@@ -1193,33 +1399,34 @@ def api_recheck_clashes():
         for c in courses if c.get("code")
     ]
 
-    output = eligibility_recommender(
-        student_id=student_id,
-        Degree=degree,
-        year=year,
-        department=department,
-        desired_courses=desired_courses,
-        manual_course_history=full_history,
-        w_rrf=0.0,
-        w_ps=0.0,
-        prefer_minor_division=is_minor_mode,
-        core_slot_choices=core_slot_choices,
-        history_known=not is_guest,
-    )
+    with rules_mod.use_semester(sem_key):
+        output = eligibility_recommender(
+            student_id=student_id,
+            Degree=degree,
+            year=year,
+            department=department,
+            desired_courses=desired_courses,
+            manual_course_history=full_history,
+            w_rrf=0.0,
+            w_ps=0.0,
+            prefer_minor_division=is_minor_mode,
+            core_slot_choices=core_slot_choices,
+            history_known=not is_guest,
+        )
 
-    eligible = output.get("eligible", [])
-    i_a_r    = output.get("i_a_r", [])
-    t_s_c    = output.get("t_s_c", [])
-    rejected = output.get("rejected", [])
+        eligible = output.get("eligible", [])
+        i_a_r    = output.get("i_a_r", [])
+        t_s_c    = output.get("t_s_c", [])
+        rejected = output.get("rejected", [])
 
-    if is_minor_mode and minor_type_map:
-        eligible = _apply_minor_type_override(eligible, minor_type_map)
-        i_a_r    = _apply_minor_type_override(i_a_r, minor_type_map)
-        t_s_c    = _apply_minor_type_override(t_s_c, minor_type_map)
-        rejected = _apply_minor_type_override(rejected, minor_type_map)
-    if is_guest:
-        for lst in (eligible, i_a_r, t_s_c, rejected):
-            _annotate_for_guest(lst, degree, department)
+        if is_minor_mode and minor_type_map:
+            eligible = _apply_minor_type_override(eligible, minor_type_map)
+            i_a_r    = _apply_minor_type_override(i_a_r, minor_type_map)
+            t_s_c    = _apply_minor_type_override(t_s_c, minor_type_map)
+            rejected = _apply_minor_type_override(rejected, minor_type_map)
+        if is_guest:
+            for lst in (eligible, i_a_r, t_s_c, rejected):
+                _annotate_for_guest(lst, degree, department)
 
     return jsonify({
         "guest":          is_guest,
@@ -1384,11 +1591,13 @@ def _cached_json_response(name, build):
 
 @app.route("/api/catalogue", methods=["GET"])
 def api_catalogue():
-    return _cached_json_response("catalogue", catalogue.build_catalogue)
+    sem_key = resolve_semester_key(request.args.get("sem"))
+    return _cached_json_response(f"catalogue:{sem_key}", lambda: catalogue.build_catalogue(sem_key))
 
 @app.route("/api/catalogue/descriptions", methods=["GET"])
 def api_catalogue_descriptions():
-    return _cached_json_response("descriptions", catalogue.course_descriptions)
+    sem_key = resolve_semester_key(request.args.get("sem"))
+    return _cached_json_response(f"descriptions:{sem_key}", lambda: catalogue.course_descriptions(sem_key))
 
 _UG_DEGREES = ("B.Tech.", "Dual Degree (B.Tech. + M.Tech.)", "B.S.")
 
@@ -1399,16 +1608,208 @@ def api_catalogue_eligibility():
     student_id = request.student_id
     degree     = str(data.get("degree") or "").strip()
     department = str(data.get("department") or "").strip()
+    sem_key    = resolve_semester_key(data.get("semester"))
     if degree not in _UG_DEGREES or not department:
         return jsonify({"error": "Please choose your degree and department."}), 400
     year = derive_batch_year(student_id)
     history = fetch_automatic_student_history(student_id) or []
     try:
-        statuses = catalogue.student_statuses(degree, year, department, history)
+        statuses = catalogue.student_statuses(degree, year, department, history, sem_key=sem_key)
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": "Could not check eligibility right now. Please try again."}), 500
-    return jsonify({"year": year, "statuses": statuses})
+    return jsonify({"year": year, "semester": sem_key, "statuses": statuses})
+
+
+# ── Roadmap Planner API ───────────────────────────────────────────────────
+_VALID_ACAD_CATS = ("cat1", "cat2", "cat5", "cat6")
+_EDITABLE_TARGET_KEYS = ("de", "stem", "hasmed", "ie", "honours")
+
+
+def _clean_academic_category(raw):
+    val = str(raw or "cat1").strip().lower()
+    return val if val in _VALID_ACAD_CATS else "cat1"
+
+
+def _clean_credit_targets(raw):
+    out = {}
+    if isinstance(raw, dict):
+        for k in _EDITABLE_TARGET_KEYS:
+            if k in raw and raw[k] not in (None, ""):
+                try:
+                    v = int(raw[k])
+                    if 0 <= v <= 120:
+                        out[k] = v
+                except (TypeError, ValueError):
+                    pass
+    return out
+
+
+@app.route("/api/roadmap/bootstrap", methods=["POST", "OPTIONS"])
+@require_auth_or_guest
+def api_roadmap_bootstrap():
+    data = request.get_json() or {}
+    student_id = request.student_id
+    is_guest = request.is_guest
+
+    saved = None if is_guest else get_saved_roadmap(student_id)
+    degree = str(data.get("degree") or (saved or {}).get("degree") or "B.Tech.").strip()
+    department = canonical_department(str(data.get("department") or (saved or {}).get("department") or "").strip())
+    if degree not in _UG_DEGREES:
+        degree = "B.Tech."
+    batch_year = str(data.get("year") or "").strip() if is_guest else derive_batch_year(student_id)
+    if not batch_year:
+        batch_year = str(ACADEMIC_YEAR_START - 2)
+
+    history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
+    structured_history = [] if is_guest else (fetch_structured_student_history(student_id) or [])
+    goals = (saved or {}).get("goals") or {"minors": []}
+    semesters_plan = (saved or {}).get("semesters_plan") or {}
+    extra_completed = (saved or {}).get("extra_completed") or []
+    completed_assignments = (saved or {}).get("completed_assignments") or {}
+    completed_tags = (saved or {}).get("completed_tags") or {}
+    completed_minor_target = (saved or {}).get("completed_minor_target") or {}
+    start_sem = (saved or {}).get("start_sem")
+    academic_category = _clean_academic_category((saved or {}).get("academic_category"))
+    credit_targets = _clean_credit_targets((saved or {}).get("credit_targets"))
+
+    master = roadmap_mod.get_master_index()
+    courses_list = _cached_roadmap_courses()
+
+    evaluation = None
+    if department:
+        evaluation = roadmap_mod.evaluate_roadmap(
+            degree=degree,
+            batch_year=batch_year,
+            department=department,
+            history=history,
+            structured_history=structured_history,
+            extra_completed=extra_completed,
+            goals=goals,
+            semesters_plan=semesters_plan,
+            completed_assignments=completed_assignments,
+            completed_tags=completed_tags,
+            completed_minor_target=completed_minor_target,
+            start_sem_override=start_sem,
+            academic_category=academic_category,
+            credit_targets=credit_targets,
+        )
+
+    return jsonify({
+        "student_id": student_id,
+        "guest": is_guest,
+        "profile": {"degree": degree, "year": batch_year, "department": department},
+        "advisory": roadmap_mod.ADVISORY_TEXT,
+        "minor_policy_note": roadmap_mod.MINOR_POLICY_NOTE,
+        "minors_list": master["minors_list"],
+        "courses": courses_list,
+        "saved_roadmap": saved,
+        "evaluation": evaluation,
+    })
+
+
+_roadmap_courses_cache = None
+
+
+def _cached_roadmap_courses():
+    global _roadmap_courses_cache
+    if _roadmap_courses_cache is None:
+        _roadmap_courses_cache = roadmap_mod.get_client_course_catalog()
+    return _roadmap_courses_cache
+
+
+@app.route("/api/roadmap/evaluate", methods=["POST", "OPTIONS"])
+@require_auth_or_guest
+def api_roadmap_evaluate():
+    data = request.get_json() or {}
+    student_id = request.student_id
+    is_guest = request.is_guest
+
+    degree = str(data.get("degree") or "B.Tech.").strip()
+    department = canonical_department(str(data.get("department") or "").strip())
+    if degree not in _UG_DEGREES or not department:
+        return jsonify({"error": "Please choose your degree and department."}), 400
+    batch_year = str(data.get("year") or "").strip() if is_guest else derive_batch_year(student_id)
+    if not batch_year:
+        batch_year = str(ACADEMIC_YEAR_START - 2)
+
+    history = [] if is_guest else (fetch_automatic_student_history(student_id) or [])
+    structured_history = [] if is_guest else (fetch_structured_student_history(student_id) or [])
+    extra_completed = data.get("extra_completed") or []
+    goals = data.get("goals") or {"minors": []}
+    semesters_plan = data.get("semesters_plan") or {}
+    completed_assignments = data.get("completed_assignments") or {}
+    completed_tags = data.get("completed_tags") or {}
+    completed_minor_target = data.get("completed_minor_target") or {}
+    start_sem = data.get("start_sem")
+    academic_category = _clean_academic_category(data.get("academic_category"))
+    credit_targets = _clean_credit_targets(data.get("credit_targets"))
+
+    try:
+        result = roadmap_mod.evaluate_roadmap(
+            degree=degree,
+            batch_year=batch_year,
+            department=department,
+            history=history,
+            structured_history=structured_history,
+            extra_completed=extra_completed,
+            goals=goals,
+            semesters_plan=semesters_plan,
+            completed_assignments=completed_assignments,
+            completed_tags=completed_tags,
+            completed_minor_target=completed_minor_target,
+            start_sem_override=start_sem,
+            academic_category=academic_category,
+            credit_targets=credit_targets,
+        )
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": f"Could not evaluate roadmap: {e}"}), 500
+    return jsonify(result)
+
+
+@app.route("/api/roadmap/save", methods=["POST", "OPTIONS"])
+@require_auth
+def api_roadmap_save():
+    data = request.get_json() or {}
+    if len(json.dumps(data)) > 120_000:
+        return jsonify({"error": "Roadmap payload is too large."}), 400
+
+    raw_extra = data.get("extra_completed") or []
+    clean_extra = []
+    for item in raw_extra[:100]:
+        if isinstance(item, dict):
+            code = str(item.get("code") or item.get("id") or "").strip().upper()
+            if code:
+                clean_extra.append({
+                    "code": code,
+                    "sem": item.get("sem"),
+                    "tag": str(item.get("tag") or "").strip().lower(),
+                })
+        elif str(item).strip():
+            clean_extra.append(str(item).strip().upper())
+
+    clean = {
+        "degree": str(data.get("degree") or "B.Tech.").strip(),
+        "department": canonical_department(str(data.get("department") or "").strip()),
+        "goals": {"minors": [canonical_department(str(m)) for m in ((data.get("goals") or {}).get("minors") or []) if m][:4]},
+        "semesters_plan": data.get("semesters_plan") if isinstance(data.get("semesters_plan"), dict) else {},
+        "extra_completed": clean_extra,
+        "completed_assignments": data.get("completed_assignments") if isinstance(data.get("completed_assignments"), dict) else {},
+        "completed_tags": data.get("completed_tags") if isinstance(data.get("completed_tags"), dict) else {},
+        "completed_minor_target": data.get("completed_minor_target") if isinstance(data.get("completed_minor_target"), dict) else {},
+        "start_sem": data.get("start_sem"),
+        "academic_category": _clean_academic_category(data.get("academic_category")),
+        "credit_targets": _clean_credit_targets(data.get("credit_targets")),
+    }
+    stamp = save_roadmap(request.student_id, clean)
+    return jsonify({"status": "ok", "updated_at": stamp})
+
+
+@app.route("/api/roadmap/load", methods=["GET"])
+@require_auth
+def api_roadmap_load():
+    return jsonify({"roadmap": get_saved_roadmap(request.student_id)})
 
 @app.route("/api/feedback", methods=["POST", "OPTIONS"])
 @require_auth
@@ -1456,6 +1857,19 @@ def api_onboarding_complete():
         return jsonify({"error": "Invalid outcome"}), 400
     record_tour_seen(request.student_id, outcome)
     return jsonify({"status": "ok"})
+
+
+def _warm_roadmap_cache():
+    try:
+        roadmap_mod.get_master_index()
+        _cached_roadmap_courses()
+        print("[SUCCESS] Warmed roadmap master index in background.")
+    except Exception as _we:
+        print(f"[WARNING] Roadmap cache warmup skipped: {_we}")
+
+
+if os.environ.get("SKIP_ROADMAP_WARMUP") != "1":
+    threading.Thread(target=_warm_roadmap_cache, daemon=True).start()
 
 
 if __name__ == "__main__":
